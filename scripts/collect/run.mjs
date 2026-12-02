@@ -6,7 +6,7 @@
 // and always to .cache/collect/status.json + stdout.
 //
 //   node scripts/collect/run.mjs [source …] [--raw DIR] [--dry]
-//   sources: schools crime rents gtfs psi listings      (no source = all)
+//   sources: schools crime rents gtfs psi listings anef      (no source = all)
 //
 //   schools   NSW DoE intake zones (data.nsw.gov.au, CC BY)            → dist/showhaus/data/schools-syd.json
 //   crime     BOCSAR crime by suburb (bocsarblob, CC BY)                → dist/showhaus/data/crime-suburb.json
@@ -15,6 +15,9 @@
 //   psi       NSW Valuer General bulk sales. The portal sits behind a Cloudflare challenge: this collector does NOT fetch it.
 //             It ingests ZIPs a person downloaded in a normal browser into --raw/psi/ (scripts/psi-parse.mjs). Commercial
 //             display needs the Valuer General PSI licence (docs/showhaus-data-sources.md) — output stays in .cache until then.
+//   anef      Sydney Airport ANEF 2039 contours from Randwick Council's GIS (answers Australian connections only), one
+//             request per band. Kept private: written to D1 table sh_anef (OPS_DB) with wrangler, never to dist/.
+//             Through the gate: node <cvf>/jiline/gate/secret.mjs run CLOUDFLARE_API_TOKEN,CLOUDFLARE_ACCOUNT_ID -- node scripts/collect/run.mjs anef
 //   listings  Domain Developer API when DOMAIN_CLIENT_ID/SECRET exist; otherwise schema.org JSON-LD from the sitemaps of
 //             the builder/agency sites in scripts/collect/listing-seeds.json, robots.txt honoured, ≥3 s between requests.
 import { spawnSync, execFileSync } from 'node:child_process';
@@ -28,7 +31,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const args = process.argv.slice(2);
 const RAW = args.includes('--raw') ? args[args.indexOf('--raw') + 1] : join(ROOT, '.cache', 'collect');
 const DRY = args.includes('--dry');
-const ALL = ['schools', 'crime', 'rents', 'gtfs', 'psi', 'listings'];
+const ALL = ['schools', 'crime', 'rents', 'gtfs', 'psi', 'listings', 'anef'];
 const want = args.filter(a => ALL.includes(a));
 const UA = 'showhaus.app data collector (+https://showhaus.app; github.com/in-c0)';
 mkdirSync(RAW, { recursive: true });
@@ -108,6 +111,24 @@ const SOURCES = {
     if (!files.length) return { skip: `no files in ${dir}. The Valuer General portal is behind a Cloudflare challenge, so it is not fetched by script. A person can download weekly ZIPs at https://valuation.property.nsw.gov.au/embed/propertySalesInformation into that folder.` };
     if (!DRY) execFileSync('node', ['scripts/psi-parse.mjs', dir, '--geocode', '--cache', join(RAW, 'gat-cache.json'), '--out', join(RAW, 'sales-sydney.json')], { cwd: ROOT, stdio: 'inherit' });
     return `${files.length} files parsed → .cache only (commercial display needs the PSI licence)`;
+  },
+  async anef() {
+    const BASE = 'https://mapservices.randwick.nsw.gov.au/arcgis/rest/services/intPlanning/ANEF2039/MapServer';
+    const features = [];
+    for (const [layer, band] of [[0, '35+'], [1, '30–35'], [2, '25–30'], [3, '20–25']]) {
+      const q = new URLSearchParams({ where: '1=1', outFields: 'anef', outSR: '4326', returnGeometry: 'true', geometryPrecision: '6', f: 'geojson' });
+      const r = await politeFetch(`${BASE}/${layer}/query?${q}`, { gap: 2000 });
+      if (!r.ok) throw new Error(`layer ${layer}: HTTP ${r.status} (Randwick answers Australian connections only)`);
+      for (const f of (await r.json()).features || []) features.push({ type: 'Feature', properties: { band }, geometry: f.geometry });
+    }
+    if (!features.length) throw new Error('no contour features returned');
+    const fc = { type: 'FeatureCollection', source: { name: 'Sydney Airport ANEF 2039 — Randwick City Council GIS', fetched: new Date().toISOString() }, features };
+    writeFileSync(join(RAW, 'anef2039-sydney.json'), JSON.stringify(fc));
+    if (DRY) return `${features.length} contour polygons (dry run: not uploaded)`;
+    const sql = join(RAW, 'anef2039.sql');
+    writeFileSync(sql, `CREATE TABLE IF NOT EXISTS sh_anef (id INTEGER PRIMARY KEY, data TEXT NOT NULL, fetched TEXT NOT NULL);\nINSERT OR REPLACE INTO sh_anef (id, data, fetched) VALUES (1, '${JSON.stringify(fc).replace(/'/g, "''")}', '${fc.source.fetched}');\n`);
+    execFileSync('npx', ['wrangler', 'd1', 'execute', 'cvf-feedback-pilot', '--remote', '--file', sql], { cwd: ROOT, stdio: 'inherit' });
+    return `${features.length} contour polygons → D1 sh_anef (private)`;
   },
   async listings() {
     const id = process.env.DOMAIN_CLIENT_ID, secret = process.env.DOMAIN_CLIENT_SECRET;
