@@ -85,13 +85,17 @@ async function point(fetchImpl, url, fields, [lng, lat]) {
 // Sydney Airport ANEF 2039. First choice: the vendored copy (dist/showhaus/data/anef2039-sydney.json, fetched monthly
 // from Randwick's GIS on an Australian connection by CVF cvf/anef_fetch.py), checked point-in-polygon here. Randwick's
 // server resets connections from outside Australia, so the live query below only answers when this Worker runs in AU.
-let ANEF_FILE;
+// The contours stay private (owner, 2026-12-02: only per-listing results are shown): the copy lives in D1 table
+// sh_anef (one row, written by `node scripts/collect/run.mjs anef` on an Australian connection), never in dist/.
+let ANEF_FILE, ANEF_AT = 0;
 async function anefFile(env) {
-  if (ANEF_FILE !== undefined) return ANEF_FILE;
+  if (ANEF_FILE && Date.now() - ANEF_AT < 6 * 3600e3) return ANEF_FILE;
   try {
-    const r = env && env.ASSETS ? await env.ASSETS.fetch(new Request('https://showhaus.app/showhaus/data/anef2039-sydney.json')) : null;
-    ANEF_FILE = r && r.ok ? await r.json() : null;
-  } catch { ANEF_FILE = null; }
+    const d = env && env.OPS_DB;
+    const row = d ? await d.prepare('SELECT data FROM sh_anef WHERE id = 1').first() : null;
+    ANEF_FILE = row ? JSON.parse(row.data) : null;
+  } catch { ANEF_FILE = null; } // table not created yet: fall through to the relay
+  ANEF_AT = Date.now();
   return ANEF_FILE;
 }
 export function resetAnefForTests() { ANEF_FILE = undefined; }
