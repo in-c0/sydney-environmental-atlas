@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Listing Winner · SHOWHAUS — a seller proposal from one address</title>
+<meta name="description" content="For agents: type an address, get a printable seller proposal — noise, winter and summer sun, rent, school zones, hazards — from NSW government data.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
+<link rel="stylesheet" href="./winner.css">
+</head>
+<body>
+<header class="bar no-print">
+  <a class="brand" href="../">SHOWHAUS</a><span class="tag">Listing Winner · for agents</span>
+  <form id="f" class="ask" autocomplete="off"><input id="a" placeholder="Property address, e.g. 9 Edgar St Tempe" maxlength="200" aria-label="Property address"><button>Build proposal</button></form>
+  <button type="button" id="print" class="ghost" disabled>Print / PDF</button>
+</header>
+<p class="msg no-print" id="msg" role="status" aria-live="polite"></p>
+
+<main class="doc" id="doc" hidden>
+  <section class="cover">
+    <div class="cover-map" id="map" aria-label="3D map of the property and its street"></div>
+    <div class="cover-text">
+      <p class="eyebrow">Seller proposal · <span id="when"></span></p>
+      <h1 id="title">—</h1>
+      <p class="sub" id="sub"></p>
+      <p class="agent"><span contenteditable="true" id="agent" spellcheck="false">Your name</span> · <span contenteditable="true" id="agency" spellcheck="false">Agency</span></p>
+    </div>
+  </section>
+  <section class="hero-nums" id="nums"></section>
+  <section class="grid">
+    <article class="card" id="cSun"><h2>Sun</h2><div class="cb"></div></article>
+    <article class="card" id="cNoise"><h2>Noise</h2><div class="cb"></div></article>
+    <article class="card" id="cRent"><h2>What it rents for</h2><div class="cb"></div></article>
+    <article class="card" id="cWalk"><h2>Walk to</h2><div class="cb"></div></article>
+    <article class="card" id="cSchool"><h2>School zones</h2><div class="cb"></div></article>
+    <article class="card" id="cRisk"><h2>Planning &amp; hazards</h2><div class="cb"></div></article>
+  </section>
+  <section class="pitch"><h2>Why buyers will pay for this home</h2><ol id="pitch"></ol><p class="note" contenteditable="true" spellcheck="true">Add your own notes for the vendor here — this line is editable and prints.</p></section>
+  <section class="sales"><h2>Comparable sales</h2><p id="sales"></p></section>
+  <footer class="src" id="src"></footer>
+</main>
+
+<section class="empty no-print" id="empty">
+  <h2>Type an address. Print a seller proposal.</h2>
+  <p>Mid-winter sun against the 2-hour design benchmark, traffic and aircraft noise, rents by bedroom, school zones, zoning and hazards, from NSW government data. Your name goes on the cover.</p>
+  <p><a href="?a=19%20Brooklyn%20Street%2C%20Tempe%20NSW&amp;ll=151.16226,-33.92167">See a sample: 19 Brooklyn St, Tempe →</a></p>
+</section>
+
+<script src="../lib/ph.js"></script>
+<script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
+<script src="../lib/ops.js"></script>
+<script src="../lib/shadow-geometry.js"></script>
+<script src="../lib/core.js"></script>
+<script src="../lib/hud-core.js"></script>
+<script src="./winner.js"></script>
+</body>
+</html>
