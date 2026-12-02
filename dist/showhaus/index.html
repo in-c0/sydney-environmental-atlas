@@ -3,183 +3,89 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>SHOWHAUS · Check any Sydney address before you sign</title>
-<meta name="description" content="Renting or buying in Sydney? Paste an address or a listing link: flood, bush fire, aircraft noise, zoning and what the area rents for, from NSW government data. Free, no sign-up.">
+<title>SHOWHAUS · Tap any Sydney building. Read it before you sign.</title>
+<meta name="description" content="Tap any building in Sydney: aircraft and road noise, sun from sunrise to sunset, rent, flood, bush fire, zoning, school zones and crime — from NSW government data. Free, no sign-up.">
+<meta property="og:title" content="SHOWHAUS · Read any Sydney building before you sign">
+<meta property="og:description" content="Noise, sun, rent, hazards and school zones for any building in Sydney. Free, no sign-up.">
+<meta property="og:image" content="https://showhaus.app/og.jpg">
+<meta name="theme-color" content="#070b14">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=Manrope:wght@400;500;600;650;700;750&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css">
-<link rel="stylesheet" href="./styles.css">
-<link rel="stylesheet" href="./explore.css">
+<link rel="stylesheet" href="./hud.css">
 </head>
-<body data-act="0">
-<div id="map" aria-label="Map of Sydney rents by postcode"></div>
-<canvas id="overlay" aria-hidden="true"></canvas>
-<div class="map-status" id="mapStatus" role="status" aria-live="polite">Loading the Sydney rent atlas…</div>
+<body data-act="search" data-lens="none">
+<div id="map" aria-label="3D map of Sydney buildings. Tap a building to read it."></div>
 
-<header class="bar">
-  <a class="brand" href="./" aria-label="SHOWHAUS home">SHOWHAUS<span>Sydney, before you sign</span></a>
-  <nav class="views" aria-label="Ways to explore SHOWHAUS">
-    <button type="button" class="view on" aria-current="page">Explore</button>
-    <a class="view" id="walkNav" href="./walk/?src=map-nav">Walk</a>
-  </nav>
-  <div class="live" id="live" title="Rental bond records and date coverage">records —</div>
-  <button type="button" class="acct" id="acct" aria-haspopup="dialog" aria-controls="acctDlg" hidden>Sign in</button>
+<header class="top">
+  <a class="brand" href="./" aria-label="SHOWHAUS home">SHOWHAUS</a>
+  <form class="search" id="search" role="search" autocomplete="off">
+    <label class="sr" for="q">Address or listing link</label>
+    <span class="search-ico" aria-hidden="true">⌖</span>
+    <input id="q" name="q" type="text" maxlength="300" placeholder="Paste an address or a listing link" enterkeyhint="go" spellcheck="false" aria-autocomplete="list" aria-controls="sugg">
+    <button type="submit" aria-label="Read this place">→</button>
+    <ul class="sugg" id="sugg" role="listbox" hidden></ul>
+  </form>
+  <button type="button" class="hunt-pill" id="huntPill" aria-haspopup="dialog" aria-controls="hunt"><span>My Hunt</span><b id="huntN">0</b></button>
 </header>
 
-<div class="acct-dlg" id="acctDlg" role="dialog" aria-modal="true" aria-labelledby="acctTitle" data-step="email" hidden>
-  <button type="button" class="acct-x" id="acctClose" aria-label="Close">×</button>
-  <b id="acctTitle">Sign in to SHOWHAUS</b>
-  <form id="acctEmailForm" class="acct-email" novalidate>
-    <label for="acctEmail">Email — we send a 6-digit code, no password</label>
-    <input id="acctEmail" type="email" autocomplete="email" inputmode="email" required placeholder="you@example.com">
-    <button type="submit">Email me a code</button>
-  </form>
-  <form id="acctCodeForm" class="acct-code" novalidate>
-    <label for="acctCode">Code sent to <span id="acctSentTo"></span></label>
-    <input id="acctCode" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="123456">
-    <button type="submit">Sign in</button>
-    <button type="button" class="link" id="acctBack">Use a different email</button>
-  </form>
-  <div class="acct-done">
-    <p id="acctDoneText" tabindex="-1">You are signed in.</p>
-    <button type="button" id="acctOut">Sign out</button>
+<p class="cue" id="cue">…or tap any building</p>
+<div class="status" id="status" role="status" aria-live="polite"></div>
+
+<nav class="lenses" id="lenses" aria-label="Map lens">
+  <button type="button" data-lens="fits" aria-pressed="false"><i class="dot fits"></i><span>Fits<span class="long"> my life</span></span></button>
+  <button type="button" data-lens="quiet" aria-pressed="false"><i class="dot quiet"></i>Quiet</button>
+  <button type="button" data-lens="sunny" aria-pressed="false"><i class="dot sunny"></i>Sunny</button>
+  <button type="button" data-lens="potential" aria-pressed="false"><i class="dot potential"></i><span><span class="long">Hidden </span>Potential</span></button>
+</nav>
+<div class="lens-panel" id="lensPanel" aria-live="polite"></div>
+
+<aside class="hud" id="hud" aria-label="What we know about this building" hidden>
+  <div class="hud-head">
+    <button type="button" class="hud-x" id="hudClose" aria-label="Close">×</button>
+    <p class="hud-kicker" id="hudKicker">Reading this building…</p>
+    <h1 id="hudTitle">—</h1>
+    <p class="hud-sub" id="hudSub"></p>
   </div>
-  <p class="acct-msg" id="acctMsg" role="status" aria-live="polite"></p>
-  <p class="acct-fine">We keep a scrambled id, not your email address.</p>
+  <div class="tiles" id="tiles">
+    <section class="tile t-noise" data-tile="noise"><h2>Noise</h2><div class="tb" id="tNoise"></div></section>
+    <section class="tile t-sun" data-tile="sun"><h2>Sun today</h2><div class="tb" id="tSun"></div></section>
+    <section class="tile t-money" data-tile="money"><h2>Rent &amp; sales</h2><div class="tb" id="tMoney"></div></section>
+    <section class="tile t-walk" data-tile="walk"><h2>On foot</h2><div class="tb" id="tWalk"></div></section>
+    <section class="tile t-risk" data-tile="risk"><h2>Flood · fire · zoning</h2><div class="tb" id="tRisk"></div></section>
+    <section class="tile t-school" data-tile="school"><h2>School zones</h2><div class="tb" id="tSchool"></div></section>
+    <section class="tile t-crime wide" data-tile="crime"><h2>Recorded crime</h2><div class="tb" id="tCrime"></div></section>
+  </div>
+  <div class="hud-acts">
+    <button type="button" class="save" id="saveHunt">＋ Save to My Hunt</button>
+    <a class="cta" id="ctaWalk" href="./walk/?src=hud">Walk it</a>
+    <a class="cta" href="./arrange/?src=home-start" data-path="arrange" id="ctaFurnish">Furnish</a>
+    <a class="cta seller" id="ctaWinner" href="./winner/?src=hud" title="A printable seller proposal for this address">Sell it →</a>
+  </div>
+  <p class="hud-src" id="hudSrc"></p>
+</aside>
+
+<div class="hunt" id="hunt" role="dialog" aria-modal="false" aria-labelledby="huntT" hidden>
+  <div class="hunt-head"><b id="huntT">My Hunt</b><span>kept in this browser · no login</span><button type="button" class="hud-x" id="huntClose" aria-label="Close">×</button></div>
+  <div class="hunt-body" id="huntBody"></div>
+  <div class="hunt-foot"><a href="./hunt/?src=hud">Share with your partner →</a></div>
 </div>
 
-<aside class="explore-shell" aria-label="Explore Sydney housing">
-  <div class="explore-head">
-    <p class="eyebrow">RENTING OR BUYING IN SYDNEY</p>
-    <h1>Check any address before you sign.</h1>
-    <p>Flood, bush fire, aircraft noise, zoning and what the area rents for — from NSW government data. Free, no sign-up.</p>
-  </div>
-  <ol class="cuts" aria-label="Explore steps">
-    <li data-cut="1"><button type="button">01<span> Where</span></button></li>
-    <li data-cut="2"><button type="button">02<span> Budget</span></button></li>
-    <li data-cut="3"><button type="button">03<span> Matters</span></button></li>
-    <li data-cut="4"><button type="button">04<span> Place</span></button></li>
-  </ol>
-  <div class="view-meter" role="group" aria-label="Lease marker display">
-    <span>Map markers</span>
-    <div class="view-meter-buttons">
-      <button type="button" data-display="numbers" aria-pressed="true" aria-label="Show approximate new lease counts on the map">Numbers</button>
-      <button type="button" data-display="visual" aria-pressed="false" aria-label="Show grouped new lease volume as graduated circles on the map">Visual</button>
-    </div>
-  </div>
-  <div class="explore-stage">
-<section class="act" id="act0" aria-labelledby="q0">
-  <form class="paste" id="pasteForm" action="./p/go" method="get" data-path="address">
-    <label for="pasteQ">Paste the address or the listing link</label>
-    <div><input id="pasteQ" name="q" type="text" maxlength="300" placeholder="12 Smith St Blacktown, or a domain.com.au link" autocomplete="street-address" enterkeyhint="go"><button type="submit">Check</button></div>
-    <small>Opens that address’s page. Save it to a shortlist you can share with your partner or flatmates.</small>
-  </form>
-  <p class="paste-eg" id="pasteEg">Try one: <a href="./p/9-edgar-street-tempe?src=home-eg" data-path="example">9 Edgar St, Tempe</a></p>
-  <h2 id="q0">Or</h2>
-  <a class="path path-walk" href="./walk/?src=home-start" data-path="walk">
-    <span class="path-shots" id="pathShots" aria-hidden="true"></span>
-    <b>Walk a home design <i>→</i></b>
-    <small>Free 3D walks built from published floor plans. No sign-up.</small>
-  </a>
-  <button type="button" class="path" data-path="rent"><b>Check a suburb’s rents <i>→</i></b><small>Median rent from every NSW bond lodged, by postcode.</small></button>
-  <a class="path" href="./arrange/?src=home-start" data-path="arrange"><b>Will your furniture fit? <i>→</i></b><small>Just got the keys, or about to? Put your own sofa and bed in the new place in real metres, then walk it in 3D.</small></a>
-  <a class="path" href="./room/?src=home-start" data-path="room"><b>Scan your own sofa into the new place <i>→</i></b><small>Photograph a thing you own: your phone cuts it out, sizes it and makes it 3D. Then place it in a room photo or plan and say what to change.</small></a>
-  <a class="path" href="./walk/?src=home-start#builders" data-path="builder"><b>I build, design or sell homes <i>→</i></b><small>Claim your design for free, take it down, or let buyers furnish your floor plan.</small></a>
-</section>
-<section class="act" id="act1" aria-labelledby="q1">
-  <h2 id="q1">Where would you like to live?</h2>
-  <div class="field">
-    <input id="where" autocomplete="off" spellcheck="false" placeholder="Suburb, postcode or region" aria-describedby="whereHint">
-    <span class="count"><b id="c1">—</b> <em id="c1label">new leases lodged, last 12 months</em></span>
-  </div>
-  <p class="hint" id="whereHint"></p>
-  <ul class="suggest" id="suggest" role="listbox"></ul>
-  <div class="nearby" id="nearby" hidden>
-    <div class="nearby-head"><strong>Around your map view</strong><span>Nearby, not ranked</span></div>
-    <div class="nearby-list" id="nearbyList" aria-label="Suggested suburbs from the visible map"></div>
-  </div>
-  <ul class="presets" id="presets" aria-label="Recent searches"></ul>
-</section>
+<div class="sunclock" id="sunclock" hidden>
+  <button type="button" id="sunPlay" aria-label="Play sunrise to sunset">▶</button>
+  <input type="range" id="sunT" min="0" max="1000" value="0" aria-label="Time of day">
+  <b id="sunTime">—</b>
+</div>
 
-<section class="act" id="act2" aria-labelledby="q2">
-  <h2 id="q2">What fits your budget?</h2>
-  <div class="modes" role="radiogroup">
-    <button type="button" role="radio" data-mode="rent" aria-checked="true">Renting</button>
-    <button type="button" role="radio" data-mode="buy" aria-checked="false">Buying</button>
-    <button type="button" role="radio" data-mode="look" aria-checked="false">Just looking</button>
-  </div>
-  <label class="budget"><span id="budgetLabel">Up to</span> <b id="budgetValue">no limit</b>
-    <input id="budget" type="range" min="0" max="60" step="1" value="60" aria-label="Budget">
-  </label>
-  <div class="facets"><div class="chips small" id="beds" aria-label="Bedrooms"></div><div class="chips small" id="types" aria-label="Dwelling type"></div></div>
-  <p class="readout"><b id="c2">—</b> new leases fit · median <b id="m2">—</b></p>
-  <p class="hint" id="rentHint" hidden></p>
-  <button class="next" type="button" data-go="3">Next</button>
-</section>
-
-<section class="act" id="act3" aria-labelledby="q3">
-  <h2 id="q3">What matters at home?</h2>
-  <div class="chips" id="wants"></div>
-  <div class="commute" id="commuteBox" hidden>
-    <input id="commuteWhere" autocomplete="off" placeholder="Work or school — e.g. Macquarie University, Parramatta" aria-describedby="commuteHint">
-    <label class="km"><input id="commuteKm" type="range" min="2" max="40" step="1" value="10" aria-label="Distance"><b id="commuteKmLabel">10 km</b></label>
-    <p class="hint" id="commuteHint"></p>
-  </div>
-  <p class="readout"><b id="c3">—</b> new leases match</p>
-  <p class="hint" id="wantsHint"></p>
-  <button class="next" type="button" data-go="4">Show the place</button>
-</section>
-<section class="act" id="act4" aria-labelledby="q4">
-  <p class="eyebrow">YOU'RE EXPLORING</p>
-  <h2 id="q4">A place in Sydney</h2>
-  <p class="explore-description">Select any point on the map to inspect evidence about that location.</p>
-  <div class="summary-metrics">
-    <div><strong id="summaryMedian">—</strong><span>Median weekly rent</span></div>
-    <div><strong id="summaryCount">—</strong><span>Matching leases</span></div>
-  </div>
-  <button class="next" type="button" data-go="2">Refine your filters</button>
-  <p class="explore-evidence">Rental records are grouped by postcode, not individual addresses. Tap a place for available evidence and its source.</p>
-</section>
-  </div>
-  <div class="explore-foot"><span>NSW rental bond lodgements</span><span>Source-linked data</span></div>
-</aside>
-
-<aside class="card" id="card" aria-live="polite">
-  <div class="card-head">
-    <p class="kicker" id="cardKicker">Tap a sale or anywhere on the map</p>
-    <h2 id="cardTitle">—</h2>
-    <p class="sub" id="cardSub"></p>
-  </div>
-  <div class="tabs" role="tablist" id="tabs">
-    <button role="tab" data-tab="rent" aria-selected="true">Rent</button>
-    <button role="tab" data-tab="adv" aria-selected="false">Street details</button>
-  </div>
-  <div class="pane" id="pane"></div>
-  <div class="card-foot">
-    <button type="button" id="pinA">Compare with another place</button>
-    <span id="compare"></span>
-    <button type="button" id="flagWrong" class="flag" aria-label="Report that something on this card looks wrong">Looks wrong?</button>
-  </div>
-</aside>
-
-<nav class="lenses" id="lenses" aria-label="Lens">
-  <button type="button" data-lens="map" aria-pressed="true">Map</button>
-  <button type="button" data-lens="3d" aria-pressed="false">3D</button>
-  <button type="button" data-lens="strata" aria-pressed="false">Strata</button>
-  <button type="button" data-lens="time" aria-pressed="false">Time</button>
-</nav>
-
-<footer class="selection" id="selection" aria-label="Your selection"></footer>
-
-<div class="legend" id="legend"></div>
-<div class="toast" id="toast" role="status"></div>
+<footer class="foot"><span>NSW Government open data · OpenStreetMap</span><a href="./explore/">Rent explorer</a><a href="./pro/">For agents</a></footer>
 
 <script src="./lib/ph.js"></script>
 <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
 <script src="./lib/ops.js"></script>
 <script src="./lib/shadow-geometry.js"></script>
 <script src="./lib/core.js"></script>
-<script src="./app.js"></script>
+<script src="./lib/hud-core.js"></script>
+<script src="./hud.js"></script>
 </body>
 </html>
