@@ -108,13 +108,10 @@ export async function find(d, q, limit = 12) {
   if (p.pets) where.push('pets = 1');
   if (p.furnished != null) { where.push('furnished = ?'); args.push(p.furnished); }
   if (p.types) { where.push(`type IN (${p.types.map(() => '?').join(',')})`); args.push(...p.types); }
-  let ids = null;
   if (p.wants.length) {
     const match = p.wants.map(w => '(' + WANTS[w].map(t => `"${t.replace(/"/g, '')}"`).join(' OR ') + ')').join(' OR ');
-    const r = await d.prepare(`SELECT id, bm25(sh_listing_fts) AS score FROM sh_listing_fts WHERE sh_listing_fts MATCH ? ORDER BY score LIMIT 600`).bind(match).all();
-    ids = r.results.map(x => x.id);
-    if (!ids.length) return { query: p, results: [] };
-    where.push(`id IN (${ids.map(() => '?').join(',')})`); args.push(...ids);
+    // Subquery, not bound ids: D1 allows at most 100 bound parameters per statement.
+    where.push(`id IN (SELECT id FROM sh_listing_fts WHERE sh_listing_fts MATCH ? ORDER BY bm25(sh_listing_fts) LIMIT 600)`); args.push(match);
   }
   const rows = (await d.prepare(`SELECT * FROM sh_listing WHERE ${where.join(' AND ')} ORDER BY fetched DESC LIMIT 600`).bind(...args).all()).results;
   const scored = rows.map(r => {

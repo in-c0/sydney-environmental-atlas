@@ -45,3 +45,16 @@ test('find quotes the listing text as evidence; local filters reviews by topic',
   assert.equal(b2.topics.parks, 1); assert.equal(b2.source.name, 'Homely');
   assert.equal((await go('/api/local?suburb=nowhere-nsw-9999'))[0], 404);
 });
+
+test('a want matching hundreds of listings stays within D1\'s 100 bound parameters', async () => {
+  const ins = db.prepare(`INSERT INTO sh_listing (id, source, url, address, suburb, state, rent_week, type, byline, description, features, photos, fetched)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`), fts = db.prepare('INSERT INTO sh_listing_fts (id, byline, description, features, suburb) VALUES (?,?,?,?,?)');
+  for (let i = 0; i < 250; i++) { ins.run('g' + i, 'rent.com.au', 'https://x/g' + i, 'g' + i, 'Glebe', 'NSW', 600, 'House', 'Home', 'Leafy garden out back.', '[]', '[]', 'now'); fts.run('g' + i, 'Home', 'Leafy garden out back.', '', 'Glebe'); }
+  const prep = env.OPS_DB.prepare.bind(env.OPS_DB); let maxBinds = 0;
+  env.OPS_DB.prepare = sql => { const st = prep(sql), bind = st.bind.bind(st); st.bind = (...a) => { maxBinds = Math.max(maxBinds, a.length); return bind(...a); }; return st; };
+  try {
+    const [s, b] = await go('/api/find?q=garden&limit=5');
+    assert.equal(s, 200); assert.equal(b.results.length, 5);
+    assert.ok(maxBinds <= 100, `bound ${maxBinds} parameters`);
+  } finally { env.OPS_DB.prepare = prep; }
+});
