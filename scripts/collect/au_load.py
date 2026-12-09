@@ -112,7 +112,8 @@ def read():
             except Exception:
                 pass
     L = [listing_row(p) for p in listings.values() if p.get('id') and p.get('url')]
-    S = [suburb_row(r) for r in suburbs.values() if r.get('reviews') or r.get('rating')]
+    # Homely is a restricted provider (Ji 2026-12-10: keep local only): never in the D1 SQL output.
+    S = [] if '--listings-only' in args else [suburb_row(r) for r in suburbs.values() if r.get('reviews') or r.get('rating')]
     return L, S
 
 
@@ -151,10 +152,12 @@ def main():
         for f in out.glob('*.sql'):
             f.unlink()
         batch, n = [';\n'.join(SCHEMA) + ';'], 0
+        if '--listings-only' not in args:
+            print('refusing: D1 output must use --listings-only (Homely stays local)'); return
         for sql, vals in statements(L, S):
             it = iter(vals)
             batch.append(re.sub(r'\?', lambda _: lit(next(it)), sql) + ';')
-            if len(batch) >= 900:
+            if len(batch) >= 900 or sum(len(x) for x in batch) > 90_000:
                 n += 1
                 (out / f'{n:04d}.sql').write_text('\n'.join(batch))
                 batch = []
