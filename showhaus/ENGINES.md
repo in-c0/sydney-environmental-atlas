@@ -20,6 +20,28 @@ pod, then a hosted model) without changing its contract.
 Every request carries a principal: a guest session (cookie issued on first call) or an account. Quotas are per
 principal and per job kind. When a quota runs out, the error is `402 quota` with a `sign_in` hint. It is never a silent failure.
 
+## Interchangeable data providers
+Property, Review and Catalog read from a provider registry (`provider: {id, kind: crawl|api|feed|open_data|contributed,
+terms_status: verified|unverified|restricted, attribution}`). Every row keeps `provider` and source URL. Losing one
+provider removes its rows. It never disables the engine. Current providers and their terms status:
+rent.com.au crawl (unverified), Homely crawl (**restricted**: its terms limit automated indexing and commercial
+republication, whatever robots.txt allows), Google Places API (no key; its terms limit bulk extraction and permanent
+storage of reviews), agent feeds (none yet), NSW open data (in use), SHOWHAUS contributions (none yet).
+robots.txt access and attribution do not establish reuse permission. A provider marked restricted stays local and is
+not served in production until Ji decides.
+
+Review rows carry `kind: resident_statement | objective_data | inferred` and are never mixed in one list unlabelled.
+No review, reviewer or rating is ever generated.
+
+## Login per action
+No login: watch videos, explore sample rooms, move existing furniture, change lighting, search properties, read
+neighbourhood info, limited personal-furniture import (anonymous quota). Login or anonymous quota: expensive
+generation, reel export. Login: saved projects and history. Signing in migrates the guest project, so work is never restarted.
+
+## Three layers per landing panel
+A 6-second loop, an expanded video (20–45 s default) and the working application. Every interaction in either video must be
+reproducible in the public application with new user inputs.
+
 ## Engines, what exists, what is missing
 
 | Engine | Contract (summary) | Exists today (reuse) | Missing to "work today" |
@@ -41,9 +63,18 @@ Property, Review, Job, Assets, Auth and most of Media are standard engineering a
 products with 3D models) decide whether panels A and B can be real on launch day. Each needs a technical pick and a
 quality bar approved by Ji before it is built. Until then A/B cannot honestly claim those behaviours.
 
+## Launch acceptance gate (0/12, checklist, not status)
+1. All five capabilities work with new user-supplied inputs. 2. Every landing demonstration is reproducible.
+3. Every CTA opens its working flow. 4. Mobile and widescreen match the approved composition. 5. Auth preserves ongoing work.
+6. Neural rendering and object manipulation independently verified. 7. Reels playable and exportable.
+8. Property search returns real, current listings. 9. Reviews have genuine source provenance.
+10. Production-domain E2E pass. 11. Failure, cancellation and retry paths work. 12. Nothing simulated is presented as live.
+Order of work: functional engines and real outputs → replaceable wireframes → polished UI and recordings → production deploy after verification.
+
 ## Decisions needed from Ji
 1. Compute: Mac M1 Max (local, free, one job at a time) vs RunPod (balance ~$19) vs hosted APIs, per job kind.
 2. Storage: new R2 bucket `showhaus-assets` (same Cloudflare account).
 3. D1: the account is at the 10-database limit. Keep sharing `cvf-feedback-pilot`, or move SHOWHAUS to its own DB (needs one freed).
 4. Spatial approach and its quality bar (above).
 5. Catalog data source for real products.
+6. Homely and rent.com.au data: keep it local as research input only, or seek permission or a feed before serving it in production.

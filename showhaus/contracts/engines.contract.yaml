@@ -39,12 +39,15 @@ kinds:
   media.ingest:      { inputs: "asset[]", outputs: "shots[] typed plan|photo|walkthrough" }
   reel.compose:      { inputs: "asset[]", params: { style: string, seconds: int, variations: "1..3", music: UNRESOLVED }, outputs: "reel[]" }
 
+providers:
+  Provider: { id: string, kind: "crawl|api|feed|open_data|contributed", terms_status: "verified|unverified|restricted", attribution: string? }
+  rule: "rows keep provider + source url; removing a provider removes its rows only; restricted providers are not served in production"
 read:
   properties.search: "GET /v1/properties/search?q=&bbox=&rent_max=&beds_min=&limit= -> {query, results:[Property & {why:[{want, evidence}]}]}  # evidence quotes source text"
   properties.get: "GET /v1/properties/{id} -> Property"
   Property: { id: string, source: string, url: string, address: string, lat: number, lng: number, rent_week: int?, price_text: string?,
               beds: int?, baths: int?, cars: int?, type: string?, photos: "[{url, kind: photo|floorplan}]", fetched: datetime }
-  places.reviews: "GET /v1/places/{slug}/reviews?topic= -> {rating, review_count, topics, reviews:[verbatim], provenance:{source,url,fetched}}"
+  places.reviews: "GET /v1/places/{slug}/reviews?topic= -> {rating, review_count, topics, reviews:[{kind: resident_statement|objective_data|inferred, ...verbatim}], provenance:{provider,url,fetched}}"
   catalog.search: "GET /v1/catalog/search?q=&w=&d=&h=&category= -> items[]"
   catalog.similar: "GET /v1/catalog/similar?object={asset_id} -> items[]"
   CatalogItem: { id: string, retailer: string, name: string, dims_m: "{w,d,h}", images: [url], source_url: url, model_asset: asset_id? }
