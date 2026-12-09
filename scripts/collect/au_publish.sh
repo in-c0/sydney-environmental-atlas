@@ -18,14 +18,18 @@ export OUT DB
 cat > "$OUT/../post.sh" <<'EOF'
 #!/bin/bash
 set -u
-ok=0
+ok=0; n=0; START="${START:-1}"   # START=N resumes at the Nth batch (batches are delete-then-insert, so re-running is safe)
 for f in "$OUT"/*.sql; do
+  n=$((n+1)); [ "$n" -lt "$START" ] && continue
+  for try in 1 2 3 4 5 6; do
   r=$(python3 -c "import json,sys;print(json.dumps({'sql':open(sys.argv[1]).read()}))" "$f" | curl -s -X POST \
       -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" -H 'Content-Type: application/json' --data-binary @- \
       "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/d1/database/$DB/query")
   s=$(echo "$r" | python3 -c "import sys,json;d=json.load(sys.stdin);print('ok' if d.get('success') else 'FAIL '+'; '.join(e.get('message','') for e in d.get('errors',[]))[:300])" 2>/dev/null || echo "FAIL unreadable response")
-  if [ "$s" != ok ]; then echo "$(basename "$f"): $s"; echo "loaded $ok batches before the failure"; exit 1; fi
-  ok=$((ok+1))
+  case "$s" in *overloaded*|*"Too many"*) sleep $((try*10)); continue;; esac
+  break; done
+  if [ "$s" != ok ]; then echo "$(basename "$f"): $s"; echo "loaded $ok batches before the failure (resume with START=$n)"; exit 1; fi
+  ok=$((ok+1)); sleep 1   # D1 rejects bursts ("overloaded ... 10 second window")
 done
 echo "loaded $ok batches"
 EOF
