@@ -88,7 +88,9 @@ export function evidence(row, want) {
     const l = String(line || '');
     if (BOILERPLATE.test(l)) continue;
     if (want === 'studio space' && /studio (apartment|unit)|partly-furnished studio|furnished studio/i.test(l)) continue;
-    const hit = terms.find(t => new RegExp(`\\b${t.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}\\b`, 'i').test(l));
+    // In a listing whose dwelling type is Studio, the word 'studio' names the home itself, not a workspace.
+    const terms2 = want === 'studio space' && /studio/i.test(row.type || '') ? terms.filter(t => t !== 'studio') : terms;
+    const hit = terms2.find(t => new RegExp(`\\b${t.replace(/[-/\\^$*+?.()|[\]{}]/g, '\\$&')}\\b`, 'i').test(l));
     if (hit) return { want, term: hit, evidence: l.length > 180 ? clip(l, hit) : l };
   }
   return null;

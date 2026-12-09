@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SHOWHAUS</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../../skin.css">
+<link rel="stylesheet" href="../app.css">
+<script src="../../../lib/ops.js" defer></script>
+<script type="module" src="furnish.js"></script>
+</head>
+<body>
+<header class="bar"><a class="brand" href="../../">SHOWHAUS.</a><a class="crumb" href="../../#b">← Back</a></header>
+<main class="wrap">
+<h1 class="title"></h1>
+<section><h2 class="meta">1. Pick a listing room</h2><form class="row" id="q-form"><input class="field" id="q" placeholder="Find a listing, e.g. 2 bed apartment Surry Hills" autocomplete="off"><button class="btn">Find</button></form><p class="status" id="status" role="status" aria-live="polite"></p><div class="thumbs" id="photos"></div></section>
+<div class="stage" id="stage" hidden><img id="room" alt="Selected listing room"></div>
+<section><h2 class="meta">2. Bring your own furniture</h2><label class="btn" for="mine">Choose from your phone</label><input type="file" id="mine" accept="image/*" hidden><ul class="files" id="list"></ul></section>
+<button class="btn btn-primary" id="place" disabled>Place in this room</button>
+</main>
+</body>
+</html>

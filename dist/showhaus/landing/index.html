@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SHOWHAUS</title>
+<meta name="description" content="Imagine living there, bring your furniture, make listing reels, search homes in plain words, hear from locals.">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="skin.css">
+<link rel="stylesheet" href="landing.css">
+<script src="../lib/ops.js" defer></script>
+<script type="module" src="landing.js"></script>
+</head>
+<body>
+<header class="bar">
+  <a class="brand" href="./">SHOWHAUS.</a>
+  <nav class="nav" aria-label="Main"></nav>
+</header>
+<main>
+  <h1 class="visually-hidden">SHOWHAUS: five things you can do with a home</h1>
+  <section id="fold" class="fold" aria-label="Capabilities">
+    <div class="slot-ab"></div>
+    <div class="slot-c"></div>
+  </section>
+  <section id="band-d" class="band" aria-label="Find a property"></section>
+  <section id="band-e" class="band" aria-label="Local perspectives"></section>
+</main>
+<dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+  <button class="close" type="button" aria-label="Close">✕</button>
+  <div class="sheet-media"></div>
+  <div class="sheet-body">
+    <div>
+      <h2 id="sheet-title" class="sheet-title"></h2>
+      <p class="sheet-note"></p>
+      <ol class="outline"></ol>
+    </div>
+    <div class="actions-wrap">
+      <span class="chip"></span>
+      <div class="actions"></div>
+    </div>
+  </div>
+</dialog>
+<noscript><p style="padding:16px">SHOWHAUS needs JavaScript for its live demos.</p></noscript>
+</body>
+</html>
