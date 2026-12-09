@@ -12,8 +12,9 @@ const DIST = fileURLToPath(new URL('../dist/', import.meta.url));
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript', '.css': 'text/css; charset=utf-8', '.json': 'application/json',
   '.jpg': 'image/jpeg', '.png': 'image/png', '.gif': 'image/gif', '.mp4': 'video/mp4', '.svg': 'image/svg+xml', '.ico': 'image/x-icon' };
 
+// SH_LOCAL_DB=<sqlite file> uses a real file (e.g. .cache/collect/au/showhaus.db from scripts/collect/au_load.py --sqlite).
 function d1() {
-  const db = new DatabaseSync(':memory:');
+  const db = new DatabaseSync(process.env.SH_LOCAL_DB || ':memory:');
   const stmt = (sql, args = []) => ({
     bind: (...a) => stmt(sql, a),
     first: async () => db.prepare(sql).get(...args) ?? null,

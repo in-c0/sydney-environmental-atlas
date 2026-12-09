@@ -1,0 +1,37 @@
+/* SKIN — the only stylesheet tomorrow's visual design needs to replace. Tokens only: no layout, no selectors beyond :root
+   and the reduced-motion / dark switches. landing.css and app.css read nothing but these variables. */
+:root {
+  /* colour */
+  --c-bg: #0d0d0d;
+  --c-surface: #161616;
+  --c-surface-2: #202020;
+  --c-line: #2c2c2c;
+  --c-text: #f2f2f0;
+  --c-text-dim: #9a9a96;
+  --c-accent: #f2f2f0;
+  --c-accent-text: #0d0d0d;
+  --c-input: #6f8cff;      /* beat tag: input */
+  --c-output: #ffb35c;     /* beat tag: output */
+  --c-live: #5fd38d;
+  --c-partial: #e0c45c;
+  --c-not-ready: #8a8a86;
+  --c-scrim: rgba(0, 0, 0, .72);
+
+  /* type */
+  --f-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --f-display: var(--f-sans);
+  --f-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --t-xs: .75rem; --t-sm: .875rem; --t-md: 1rem; --t-lg: 1.25rem; --t-xl: clamp(1.4rem, 2.4vw, 2rem); --t-brand: 1.1rem;
+  --w-regular: 400; --w-strong: 600; --tracking-brand: .02em;
+
+  /* space, shape */
+  --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px; --s-7: 48px;
+  --gap: 6px;               /* between panels */
+  --r-panel: 0px; --r-ui: 10px; --r-pill: 999px;
+  --bar-h: 52px;            /* top bar */
+
+  /* motion */
+  --ease: cubic-bezier(.2, .7, .2, 1);
+  --d-fast: 160ms; --d-med: 320ms; --d-swap: 450ms;   /* --d-swap = mobile A↔B transition */
+}
+@media (prefers-reduced-motion: reduce) { :root { --d-fast: 0ms; --d-med: 0ms; --d-swap: 0ms; } }

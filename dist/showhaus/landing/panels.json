@@ -1,0 +1,72 @@
+{
+  "_doc": "Landing content. Layout, behaviour and skin never read copy from anywhere else. Media fields are null until real footage exists; null renders the storyboard placeholder (beats on the same 3 s timing). app.status: live = the shown workflow works end to end for a new visitor; partial = an earlier tool covers part of it (say which part in app.note); not_ready = nothing public yet. The page never shows a not_ready app as live.",
+  "brand": "SHOWHAUS.",
+  "nav": [
+    { "label": "Explore", "href": "app/find/" },
+    { "label": "Create", "href": "app/reels/" },
+    { "label": "Sign in", "action": "signin" }
+  ],
+  "mobile_sequence": ["a", "b"],
+  "panels": [
+    {
+      "id": "a", "label": "A", "title": "Imagine living here", "kicker": "Virtual living",
+      "loop": { "src": null, "src_mobile": null, "poster": null, "seconds": 6 },
+      "beats": [
+        { "at": 0, "kind": "input", "caption": "Empty room. Drag a sofa in." },
+        { "at": 3, "kind": "output", "caption": "Move it, scrub to evening, lights on." }
+      ],
+      "expanded": { "src": null, "poster": null, "seconds": 30,
+        "outline": ["Pick up the sofa from the furniture tray", "Drop it into the captured room", "Slide and rotate it", "Scrub time of day to golden hour", "Night falls", "Switch the lamp on; camera shifts to show depth"] },
+      "cta": { "label": "Try it in a room", "href": "app/room/" },
+      "app": { "status": "partial", "note": "Live today: furniture layout on a measured floor plan in 3D (Arrange). Not yet: a neural-rendered captured room, time-of-day and lamp lighting." , "existing": "../arrange/" }
+    },
+    {
+      "id": "b", "label": "B", "title": "Place your furniture", "kicker": "Bring your own things",
+      "loop": { "src": null, "src_mobile": null, "poster": null, "seconds": 6 },
+      "beats": [
+        { "at": 0, "kind": "input", "caption": "Listing photo. Pick your sofa (and cat) from your phone." },
+        { "at": 3, "kind": "output", "caption": "Both appear in the room. Swap the sofa; the cat stays." }
+      ],
+      "expanded": { "src": null, "poster": null, "seconds": 35,
+        "outline": ["Open a listing and zoom into the living room photo", "Pull up your phone gallery", "Tap the photo of your sofa with the cat on it", "Sofa and cat appear in the room at the right scale", "Select the sofa, choose a catalogue alternative", "The sofa swaps; the cat stays on it, unbothered"] },
+      "cta": { "label": "Try with your furniture", "href": "app/furnish/" },
+      "app": { "status": "partial", "note": "Live today: scan your own object from a photo and place it in a room photo, in the browser (Room). Not yet: listing-photo entry, keeping a pet with the sofa, catalogue replacement.", "existing": "../room/" }
+    },
+    {
+      "id": "c", "label": "C", "title": "Property Reel Studio", "kicker": "Drop your media. Get a reel.",
+      "loop": { "src": null, "src_mobile": null, "poster": null, "seconds": 6, "sound": true },
+      "beats": [
+        { "at": 0, "kind": "input", "caption": "Floor plan, walkthrough clip, listing photos. Generate." },
+        { "at": 3, "kind": "output", "caption": "Three finished reels. Hover one to play." }
+      ],
+      "expanded": { "src": null, "poster": null, "seconds": 40,
+        "outline": ["Drop a floor plan, photos and a walkthrough clip", "Pick a reel style", "Generate", "Three variations appear", "Preview with sound", "Export"] },
+      "cta": { "label": "Make a reel", "href": "app/reels/" },
+      "app": { "status": "not_ready", "note": "Uploads work (your files are stored safely). Reel generation is not available yet." }
+    },
+    {
+      "id": "d", "label": "D", "title": "Find your next property", "kicker": "Search the way you talk",
+      "loop": { "src": null, "src_mobile": null, "poster": null, "seconds": 6 },
+      "beats": [
+        { "at": 0, "kind": "input", "caption": "“Sunny apartments under $800/week with room for a home studio.”" },
+        { "at": 3, "kind": "output", "caption": "Matching homes, each with the listing’s own words as the reason." }
+      ],
+      "expanded": { "src": null, "poster": null, "seconds": 25,
+        "outline": ["Type what your life needs", "Matching rentals appear", "Open one: see why it matches, quoted from the listing", "Open the original listing"] },
+      "cta": { "label": "Search homes", "href": "app/find/" },
+      "app": { "status": "live", "note": "Real current rental listings. Every reason quotes the listing text; every result links to the original." }
+    },
+    {
+      "id": "e", "label": "E", "title": "See what locals say", "kicker": "Resident perspectives",
+      "loop": { "src": null, "src_mobile": null, "poster": null, "seconds": 6 },
+      "beats": [
+        { "at": 0, "kind": "input", "caption": "Open a property. Choose neighbourhood." },
+        { "at": 3, "kind": "output", "caption": "Real resident reviews by topic: noise, safety, transport." }
+      ],
+      "expanded": { "src": null, "poster": null, "seconds": 25,
+        "outline": ["Open a property", "Choose neighbourhood insights", "Resident reviews appear with their source", "Filter by noise, safety or transport", "Open the original review"] },
+      "cta": { "label": "Read local reviews", "href": "app/local/" },
+      "app": { "status": "not_ready", "note": "Review sources are being licensed. Nothing is shown until reviews can be served with their original source." }
+    }
+  ]
+}

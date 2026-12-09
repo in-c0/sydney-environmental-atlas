@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>SHOWHAUS</title>
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="../../skin.css">
+<link rel="stylesheet" href="../app.css">
+<script src="../../../lib/ops.js" defer></script>
+<script type="module" src="reels.js"></script>
+</head>
+<body>
+<header class="bar"><a class="brand" href="../../">SHOWHAUS.</a><a class="crumb" href="../../#c">← Back</a></header>
+<main class="wrap">
+<h1 class="title"></h1>
+<label class="drop" id="drop" tabindex="0"><input type="file" id="files" multiple accept="image/*,video/*,application/pdf" hidden><span>Drop a floor plan, listing photos and a walkthrough clip, or tap to choose.</span></label>
+<ul class="files" id="list"></ul>
+<div class="row"><label for="style" class="visually-hidden">Reel style</label><select class="field" id="style"><option value="cinematic">Cinematic</option><option value="energetic">Energetic</option><option value="calm">Calm</option></select><button class="btn btn-primary" id="generate" disabled>Generate reels</button></div>
+<p class="status" id="status" role="status" aria-live="polite"></p>
+<div class="grid" id="reels"></div>
+</main>
+</body>
+</html>
