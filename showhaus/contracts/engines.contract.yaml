@@ -1,0 +1,57 @@
+# SHOWHAUS engine contracts. Status: PROPOSED (not approved). USH rev 6d19eb9305d9. Prose: showhaus/ENGINES.md
+# Closed-world: fields not listed are not part of the contract. UNRESOLVED marks decisions waiting on Ji.
+version: 0.1.0
+base: /v1
+principal:
+  guest: { issue: "POST /v1/session", cookie: sh_g, ttl_days: 30 }
+  account: { via: "/api/auth/start, /api/auth/verify", cookie: sh_s }
+  migrate: "POST /v1/auth/migrate  # moves guest projects/assets/jobs to the account; idempotent"
+  quota: { read: "GET /v1/quota", exceeded: { status: 402, code: quota, hint: sign_in } }
+errors: { shape: { error: { code: string, message: string, retryable: boolean } } }
+
+asset:
+  create: "POST /v1/assets {mime, bytes, sha256, role} -> {asset_id, upload_url, expires}"
+  get: "GET /v1/assets/{id} -> Asset"
+  Asset: { id: string, kind: "image|video|plan|scene|object|mask|reel|frames", mime: string, bytes: int, sha256: string,
+           role: "original|generated|intermediate", version: int, parent_ids: [string], job_id: string?,
+           source: { url: string?, licence: string?, fetched: datetime? }, created: datetime }
+  storage: UNRESOLVED  # R2 bucket showhaus-assets proposed
+
+job:
+  create: "POST /v1/jobs {kind, inputs:[asset_id], params} (Idempotency-Key header) -> {job_id}"
+  get: "GET /v1/jobs/{id} -> Job"
+  events: "GET /v1/jobs/{id}/events  # SSE of Job"
+  cancel: "DELETE /v1/jobs/{id}"
+  Job: { id: string, kind: string, state: "queued|running|succeeded|failed|cancelled", progress: "number 0..1",
+         stage: string?, outputs: [asset_id], error: error?, created: datetime, updated: datetime }
+  workers: { pull: "lease + heartbeat 30s; lease expiry requeues", retry: "max 3, exponential backoff, only retryable" }
+  compute: UNRESOLVED  # per kind: mac | runpod | hosted
+
+kinds:
+  scene.reconstruct: { inputs: "image[]|video", params: { hint_plan: asset_id? }, outputs: [scene], quality_bar: UNRESOLVED }
+  scene.relight:     { inputs: [scene], params: { time: "HH:MM", date: date?, lights: "[{id,on}]" }, outputs: [frames], must: "architecture unchanged (geometry hash equal)" }
+  scene.anchor:      { inputs: [scene, object], params: { pose: "{x,y,z,yaw}" }, outputs: [scene], must: "occlusion by existing geometry" }
+  scene.render:      { inputs: [scene], params: { camera_path: "[{t,pose}]", fps: int, size: "WxH" }, outputs: [video] }
+  object.segment:    { inputs: [image], params: { points: "[[x,y,label]]", box: "[x0,y0,x1,y1]?" }, outputs: [mask] }
+  object.reconstruct:{ inputs: "[image, mask]", outputs: [object], must: "dims_m {w,d,h} with confidence" }
+  object.relations:  { inputs: [scene], outputs: "relation graph [{a, rel: on_top_of|against_wall|inside, b}]" }
+  object.replace:    { inputs: [scene], params: { object_id: string, catalog_item: string }, outputs: [scene], must: "dependents (on_top_of) keep relative pose" }
+  media.ingest:      { inputs: "asset[]", outputs: "shots[] typed plan|photo|walkthrough" }
+  reel.compose:      { inputs: "asset[]", params: { style: string, seconds: int, variations: "1..3", music: UNRESOLVED }, outputs: "reel[]" }
+
+read:
+  properties.search: "GET /v1/properties/search?q=&bbox=&rent_max=&beds_min=&limit= -> {query, results:[Property & {why:[{want, evidence}]}]}  # evidence quotes source text"
+  properties.get: "GET /v1/properties/{id} -> Property"
+  Property: { id: string, source: string, url: string, address: string, lat: number, lng: number, rent_week: int?, price_text: string?,
+              beds: int?, baths: int?, cars: int?, type: string?, photos: "[{url, kind: photo|floorplan}]", fetched: datetime }
+  places.reviews: "GET /v1/places/{slug}/reviews?topic= -> {rating, review_count, topics, reviews:[verbatim], provenance:{source,url,fetched}}"
+  catalog.search: "GET /v1/catalog/search?q=&w=&d=&h=&category= -> items[]"
+  catalog.similar: "GET /v1/catalog/similar?object={asset_id} -> items[]"
+  CatalogItem: { id: string, retailer: string, name: string, dims_m: "{w,d,h}", images: [url], source_url: url, model_asset: asset_id? }
+  catalog.source: UNRESOLVED
+
+verification:
+  contract_tests: "every endpoint: schema of success + each error shape"
+  integrity: "outputs carry sha256 + parent_ids + job_id; read endpoints never return rows without source url"
+  perf: "record p50/p95 per job kind and read endpoint; budgets UNRESOLVED until compute is picked"
+  e2e: "temporary UI flows A–E through these contracts only"
