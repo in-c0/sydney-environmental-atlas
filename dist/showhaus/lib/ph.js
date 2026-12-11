@@ -1,8 +1,32 @@
 /* SHOWHAUS → PostHog (project "Sumzup" is the org's only project on this plan, so every event carries
-   product=showhaus; filter on it). Pageviews, autocapture, funnels and session replay with all inputs masked.
+   product=showhaus; filter on it). Pageviews, autocapture and funnels; session replay is off.
+   Every URL sent is cut to origin + path (no query string, no #fragment such as an #e= edit token).
    Never sends an email or name: people stay anonymous. Honours Global Privacy Control / Do Not Track. */
 (() => {
   'use strict';
+  // 'https://showhaus.app/arrange/?b=1#e=tok' -> 'https://showhaus.app/arrange/'; '/x?y#z' -> '/x'; '$direct' unchanged.
+  const cleanUrl = v => {
+    if (typeof v !== 'string') return v;
+    try { if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) { const u = new URL(v); return u.origin + u.pathname; } } catch { /* not a URL: cut below */ }
+    return v.split(/[?#]/)[0];
+  };
+  const URL_KEY = /url|href|referrer/i;
+  const cleanProps = (o, depth = 0) => {
+    if (!o || typeof o !== 'object' || depth > 4) return o;
+    for (const k of Object.keys(o)) {
+      const v = o[k];
+      if (typeof v === 'string') {
+        if (k === '$elements_chain') o[k] = v.replace(/(attr__href|href)="([^"]*)"/g, (_, a, h) => a + '="' + cleanUrl(h) + '"');
+        else if (URL_KEY.test(k) || /^https?:\/\//i.test(v)) o[k] = cleanUrl(v);
+      } else if (v && typeof v === 'object') cleanProps(v, depth + 1);
+    }
+    return o;
+  };
+  // posthog before_send: strip query strings and fragments from every URL-like property; drop the event if that fails.
+  const cleanEvent = ev => {
+    try { if (!ev) return ev; for (const k of ['properties', '$set', '$set_once']) cleanProps(ev[k]); return ev; } catch { return null; }
+  };
+  if (typeof module === 'object' && module && module.exports) { module.exports = { cleanUrl, cleanEvent }; return; } // node tests
   const quiet = navigator.globalPrivacyControl === true || navigator.doNotTrack === '1';
   // Production only: previews, workers.dev, localhost and the CI judges never send analytics.
   if (quiet || window.posthog || !/^(www\.)?showhaus\.app$/.test(location.hostname)) return;
@@ -15,7 +39,8 @@
     capture_pageview: true,
     capture_pageleave: true,
     autocapture: true,
-    session_recording: { maskAllInputs: true, maskTextSelector: '#acctDlg, [data-ph-mask]' },
+    disable_session_recording: true,
+    before_send: cleanEvent,
     loaded: ph => ph.register({ product: 'showhaus', page_kind: location.pathname.split('/')[1] || 'home', synthetic })
   });
 })();

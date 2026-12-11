@@ -69,11 +69,18 @@ export async function track(env, ev) {
 // Server-decided events also go to PostHog (public project key, product=showhaus) so funnels there include
 // checkout_started / payment_* that never pass through the browser. Pseudonymous actor only; never an email.
 const POSTHOG_KEY = 'phc_z7qYzteR85WcVGvZjZLVAH6v7VM42Z3ik4WU8dBMfTVJ';
+// Same rule as dist/showhaus/lib/ph.js: a URL or path reaches PostHog as origin + path only (no ?query, no #fragment).
+export const stripUrl = v => {
+  if (typeof v !== 'string') return v;
+  try { if (/^[a-z][a-z0-9+.-]*:\/\//i.test(v)) { const u = new URL(v); return u.origin + u.pathname; } } catch { /* not a URL: cut below */ }
+  return v.split(/[?#]/)[0];
+};
+const stripProps = (p = {}) => Object.fromEntries(Object.entries(p).map(([k, v]) => [k, typeof v === 'string' && (/url|href|referrer|path/i.test(k) || /^https?:\/\//i.test(v)) ? stripUrl(v) : v]));
 export async function mirrorToPostHog(env, ev, fetchImpl = fetch) {
   const key = (env && env.POSTHOG_PROJECT_KEY) || POSTHOG_KEY;
   if (!key || !env || env.POSTHOG_MIRROR !== 'on' || ev.env === 'synthetic') return false; // opt-in: tests and probes never reach PostHog
   const body = { api_key: key, event: 'sh_' + ev.name, distinct_id: ev.ph || ev.actor || 'showhaus-server', timestamp: ev.at,
-    properties: { ...(ev.props || {}), product: 'showhaus', source: ev.source || 'server', environment: ev.env || 'production', path: ev.path, $process_person_profile: false } };
+    properties: { ...stripProps(ev.props || {}), product: 'showhaus', source: ev.source || 'server', environment: ev.env || 'production', path: stripUrl(ev.path), $process_person_profile: false } };
   try { const r = await fetchImpl('https://us.i.posthog.com/i/v0/e/', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }); return r.ok; }
   catch { return false; }
 }
