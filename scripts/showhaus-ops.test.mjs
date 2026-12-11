@@ -320,3 +320,45 @@ test('channelsOf groups real arrivals by utm_source, then referrer host, then di
   assert.deepEqual(out[0], { source: 'guide', medium: 'blog', campaign: 'winter-sun-2026', views: 3, visitors: 2 });
   assert.deepEqual(out.map(c => c.source).sort(), ['direct', 'guide', 'www.google.com']);
 });
+
+test('Z1: PostHog never gets a query string or #fragment, and session replay is off', async () => {
+  const { createRequire } = await import('node:module');
+  const { readFileSync } = await import('node:fs');
+  const phPath = new URL('../dist/showhaus/lib/ph.js', import.meta.url);
+  const { cleanUrl, cleanEvent } = createRequire(import.meta.url)(phPath.pathname);
+  assert.equal(cleanUrl('https://showhaus.app/arrange/?b=abc#e=SECRET'), 'https://showhaus.app/arrange/');
+  assert.equal(cleanUrl('https://showhaus.app/hunt/?q=4%2F17+Flood+St'), 'https://showhaus.app/hunt/');
+  assert.equal(cleanUrl('/arrange/?b=1#e=SECRET'), '/arrange/');
+  assert.equal(cleanUrl('#e=SECRET'), '');
+  assert.equal(cleanUrl('$direct'), '$direct');
+  const ev = cleanEvent({ event: '$autocapture', properties: {
+    $current_url: 'https://showhaus.app/arrange/?b=1#e=SECRET', $referrer: 'https://www.google.com/search?q=SECRET', $pathname: '/arrange/',
+    $elements: [{ tag_name: 'a', attr__href: '/arrange/?b=1#e=SECRET' }], $elements_chain: 'a:attr__href="/arrange/?b=1#e=SECRET"href="/x?SECRET"nth-child="1"',
+    $external_click_url: 'https://domain.com.au/x?SECRET', kind: 'shared' },
+    $set: { $current_url: 'https://showhaus.app/?SECRET' }, $set_once: { $initial_current_url: 'https://showhaus.app/hunt/?q=SECRET', $initial_referrer: '$direct' } });
+  assert.ok(!JSON.stringify(ev).includes('SECRET'));
+  assert.equal(ev.properties.$current_url, 'https://showhaus.app/arrange/');
+  assert.equal(ev.properties.$referrer, 'https://www.google.com/search');
+  assert.equal(ev.properties.$elements[0].attr__href, '/arrange/');
+  assert.equal(ev.properties.$elements_chain, 'a:attr__href="/arrange/"href="/x"nth-child="1"');
+  assert.equal(ev.properties.$external_click_url, 'https://domain.com.au/x');
+  assert.equal(ev.properties.kind, 'shared');
+  assert.equal(ev.$set.$current_url, 'https://showhaus.app/');
+  assert.equal(ev.$set_once.$initial_current_url, 'https://showhaus.app/hunt/');
+  assert.equal(ev.$set_once.$initial_referrer, '$direct');
+  const src = readFileSync(phPath, 'utf8');
+  assert.match(src, /disable_session_recording: true/);
+  assert.match(src, /before_send: cleanEvent/);
+  assert.doesNotMatch(src, /session_recording:\s*\{/);
+
+  const { mirrorToPostHog } = await import('../src/ops/events.js');
+  const calls = [];
+  const fake = async (url, init) => { calls.push(JSON.parse(init.body)); return new Response(null, { status: 200 }); };
+  await mirrorToPostHog({ POSTHOG_MIRROR: 'on' }, { name: 'hunt_share', actor: 'a:x', env: 'production', path: '/api/hunt/board?id=1#e=SECRET',
+    props: { kind: '3', url: 'https://showhaus.app/arrange/?b=1#e=SECRET', ref: 'https://x.io/?SECRET' } }, fake);
+  assert.equal(calls[0].properties.path, '/api/hunt/board');
+  assert.equal(calls[0].properties.url, 'https://showhaus.app/arrange/');
+  assert.equal(calls[0].properties.kind, '3');
+  assert.ok(!JSON.stringify(calls[0]).includes('SECRET'));
+  assert.equal(calls[0].distinct_id, 'a:x');
+});
