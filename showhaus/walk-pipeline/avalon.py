@@ -139,7 +139,7 @@ box('ARCH', 'doorgap', (HD[0] + HD[1]) / 2 - 0.003, (HD[0] + HD[1]) / 2 + 0.003,
 for (a, b, c, d) in ((HD[0] - 0.07, HD[0], 0, HD[3] + 0.07), (HD[1], HD[1] + 0.07, 0, HD[3] + 0.07), (HD[0] - 0.07, HD[1] + 0.07, HD[3], HD[3] + 0.07)):
     box('ARCH', 'arch', a, b, 0, 0.018, c, d, TRIM, bevel=0.004)
 box('ARCH', 'bdoor', 1.0, 1.82, CY1, CY1 + 0.012, 0, 2.1, DOOR)
-for (a, b, c, d) in ((0.93, 1.0, 0, 2.17), (1.82, 1.89, 0, 2.17), (0.93, 1.89, 2.1, 2.17)): box('ARCH', 'arch', a, b, CY1, CY1 + 0.02, c, d, TRIM, bevel=0.004)
+for (a, b, c, d) in ((0.93, 1.0, 0, 2.1), (1.82, 1.89, 0, 2.1), (0.93, 1.89, 2.1, 2.17)): box('ARCH', 'arch', a, b, CY1, CY1 + 0.02, c, d, TRIM, bevel=0.004)
 box('ARCH', 'bulkhead', 2.4, CX1, CY1, CY1 + 0.62, 2.3, HW, WALL)
 sk = 0.09
 for (a, b) in ((0, SL[0]), (SL[1], Wd)): box('ARCH', 'skirt', a, b, Dp - 0.014, Dp, 0, sk, TRIM, bevel=0.004)

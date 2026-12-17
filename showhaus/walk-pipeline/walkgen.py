@@ -405,7 +405,7 @@ def build(p, mode, out):
                 else:   # a closed door: the room behind it is not modelled
                     box('ARCH', 'door', u0 - 0.03, u1 + 0.03, -0.075, -0.035, -0.02, head + 0.03, DOOR)
                     if u1 - u0 > 1.0: box('ARCH', 'doorgap', (u0 + u1) / 2 - 0.003, (u0 + u1) / 2 + 0.003, -0.036, -0.033, 0, head, FRAME)
-                    for (a, b, r, s) in ((u0 - 0.07, u0, 0, head + 0.07), (u1, u1 + 0.07, 0, head + 0.07), (u0 - 0.07, u1 + 0.07, head, head + 0.07)):
+                    for (a, b, r, s) in ((u0 - 0.07, u0, 0, head), (u1, u1 + 0.07, 0, head), (u0 - 0.07, u1 + 0.07, head, head + 0.07)):
                         box('ARCH', 'arch', a, b, 0, 0.018, r, s, TRIM, bevel=0.004)
                     solid_runs.append((u0, u0))   # skirting stops at the architrave
             if cur < ub: box('ARCH', 'wall', cur, ub, -T, 0, 0, HW, WALL); solid_runs.append((cur, min(ub, L)))
