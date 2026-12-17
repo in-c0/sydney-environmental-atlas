@@ -70,12 +70,20 @@ export function createProject(slug, plan) {
   };
 }
 
+// Projects kept before 2026-12-18 hold the catalogue's sizes for the plan's own pieces, not the drawn ones. Nobody chose those numbers, so they become today's.
+function resize(i, plan) {
+  const now = [num(i.w, 0.1, 6), num(i.d, 0.1, 6), num(i.h, 0.01, 3)]; if (i.own === true) return now;
+  const n = /^p(\d+)$/.exec(i.id)?.[1], src = n != null && plan.items?.[n], old = src && src.type === i.t && fromPlanItem(src, +n);
+  if (old && same(now, [num(old.w, 0.1, 6), num(old.d, 0.1, 6), num(old.h, 0.01, 3)])) { const p = { ...old, ...DRAWN[src.type]?.(src) }; return [num(p.w, 0.1, 6), num(p.d, 0.1, 6), num(p.h, 0.01, 3)]; }
+  return i.t === 'bed' && now[2] === CATALOGUE.bed.h ? [now[0], now[1], 1.1] : now;
+}
+
 // ---- untrusted input (share links, stored files) -> a valid project, or null
 export function cleanItem(i, plan) {
   if (!i || typeof i !== 'object' || !Object.hasOwn(CATALOGUE, i.t) || !ITEM_ID.test(i.id)) return null;
   const fixed = !!CATALOGUE[i.t].fixed;
   if (fixed) { const own = planItems(plan).find(p => p.id === i.id && p.t === i.t); return own || null; } // built-ins come from the plan, never from a link
-  const x = num(i.x, -50, 80), y = num(i.y, -50, 80), w = num(i.w, 0.1, 6), d = num(i.d, 0.1, 6), h = num(i.h, 0.01, 3);
+  const x = num(i.x, -50, 80), y = num(i.y, -50, 80), [w, d, h] = resize(i, plan);
   if ([x, y, w, d, h].includes(null)) return null;
   const out = { id: i.id, t: i.t, x, y, r: [0, 90, 180, 270].includes(i.r) ? i.r : 0, w, d, h, label: text(i.label, 30) || CATALOGUE[i.t].label, fixed: false };
   if (COLOR.test(i.color || '')) out.color = i.color.toLowerCase();

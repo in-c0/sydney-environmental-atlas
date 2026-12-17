@@ -1,6 +1,6 @@
 // Spatial Canvas core: state, undo, saving, share links, light rules, shots. Run: node --test scripts/showhaus-canvas.test.mjs
 import test from 'node:test'; import assert from 'node:assert/strict'; import { readFileSync } from 'node:fs';
-import * as C from '../dist/showhaus/canvas/core.mjs'; import { ICONS } from '../dist/showhaus/canvas/icons.mjs';
+import * as C from '../dist/showhaus/canvas/core.mjs'; import { ICONS } from '../dist/showhaus/canvas/icons.mjs'; import { fromPlanItem } from '../dist/showhaus/walk/plan-core.js';
 const plan = slug => ({ slug, ...JSON.parse(readFileSync(new URL(`../dist/showhaus/arrange/plans/${slug}.json`, import.meta.url))) });
 const A = plan('buildtec-erina'), mk = () => C.createProject('buildtec-erina', A);
 const sofa = { id: 'u0', t: 'sofa', x: 2, y: 3, r: 90, w: 2, d: 0.9, h: 0.85, label: 'Sofa', fixed: false };
@@ -24,3 +24,6 @@ test('measurements keep their evidence class through save and share', () => { co
 test('takes cut between shots and finish on time', () => { const pose = { x: 0, y: 0, yaw: 0, pitch: 0, fov: 60 }, L = [{ id: 's0', pose, move: 'push', secs: 2 }, { id: 's1', pose: { ...pose, x: 9 }, move: 'hold', secs: 3 }]; assert.equal(C.totalSecs(L), 5); assert.equal(C.takeAt(L, 1.9).index, 0); assert.ok(C.takeAt(L, 1.9).pose.y > 0.3); assert.equal(C.takeAt(L, 2.1).pose.x, 9); assert.equal(C.takeAt(L, 4.9).done, false); assert.equal(C.takeAt(L, 5).done, true); });
 test('compass: yaw 0 is north and turning right goes east', () => { assert.equal(C.facing(C.heading(0)), 'north'); assert.equal(C.facing(C.heading(-Math.PI / 2)), 'east'); });
 test('point in drawn area', () => { const sq = [[151, -34], [151.1, -34], [151.1, -33.9], [151, -33.9]]; assert.ok(C.inArea(sq, [151.05, -33.95])); assert.ok(!C.inArea(sq, [151.2, -33.95])); });
+test('a project kept with the old sizes is still the untouched home', () => { for (const slug of ['buildtec-erina', 'buildtec-avalon']) { const p = plan(slug), raw = C.serialise(C.createProject(slug, p)); raw.doc = { ...raw.doc, items: p.items.map(fromPlanItem).filter(Boolean) };
+  const b = C.cleanProject(JSON.parse(JSON.stringify(raw)), p); assert.equal(C.bakedReason(b), null); raw.doc.items = raw.doc.items.map(i => i.t === 'sofa' ? { ...i, x: i.x + 0.2 } : i); const c = C.cleanProject(raw, p); assert.match(C.bakedReason(c), /furniture/); assert.deepEqual(c.doc.items.map(i => i.w), b.doc.items.map(i => i.w));
+  raw.doc.items = raw.doc.items.map(i => i.t === 'coffee_table' ? { ...i, own: true } : i); assert.notEqual(C.cleanProject(raw, p).doc.items.find(i => i.t === 'coffee_table').w, b.doc.items.find(i => i.t === 'coffee_table').w); } });

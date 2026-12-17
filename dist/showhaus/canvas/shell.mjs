@@ -58,9 +58,9 @@ export function createShell({ on, panelFor }) {
   }
 
   // ---- inspector. Stays in the page while it is out of the way, so scroll, focus and typed text survive a drag.
-  function drawPanel(s, ui, force) {
+  let pictured = ''; function drawPanel(s, ui, force) {
     const id = ui.panel; clearTimeout(closeT);
-    const visible = !!id && !ui.manip && !ui.playing;
+    const visible = !!id && !ui.manip && !ui.playing, now = `${ui.still} ${ui.hasStills}`; if (now !== pictured) { pictured = now; if (id === 'evidence' || id === 'atmosphere') force = true; } // these two say whether a picture shows
     if (id) {
       const p = panelFor(id), side = ui.side; panel.hidden = false;
       if (shown !== id || force) {

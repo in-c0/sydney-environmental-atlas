@@ -2,6 +2,7 @@
 
   render <cond dir> <out dir> <seed> <wide|tall|all> [view ...]   make pictures (run through the shared GPU queue)
   align  <cond dir> <raw dir> <seed> <out dir>                    move each onto the model's own edges, trim, report what is left
+  place  <aligned dir> <app stills dir> <view> [view ...]        put the pictures a reviewer passed into the app; nothing else goes in
 """
 import json, math, os, subprocess, sys
 HOME = os.path.expanduser('~')
@@ -64,4 +65,16 @@ def align(cond, raw, seed, out):
                 print(f'{v:26} edge match {c0:.2f} -> {cc:.2f}  moved {moved:.0f}px  left median {np.median(left) / W * 100:.2f}% p95 {np.percentile(left, 95) / W * 100:.2f}% of width ({len(left)} tiles)')
     json.dump(rows, open(f'{out}/rows.json', 'w'), indent=1)
 
-if __name__ == '__main__': {'render': render, 'align': align}[sys.argv[1]](*sys.argv[2:])
+def place(src, app, *passed):
+    import cv2
+    rows = {r['v']: r for r in json.load(open(f'{src}/rows.json'))}
+    for slug in VIEWS:
+        f = f'{app}/{slug}.json'; have = {p['src']: p for p in json.load(open(f))['pictures']}
+        for v in passed:
+            if not v.startswith(slug): continue
+            r = rows[v]; name = v[len(slug) + 1:] + '.jpg'; os.makedirs(f'{app}/{slug}', exist_ok=True)
+            cv2.imwrite(f'{app}/{slug}/{name}', cv2.imread(f'{src}/{v}.png'), [cv2.IMWRITE_JPEG_QUALITY, 84, cv2.IMWRITE_JPEG_PROGRESSIVE, 1, cv2.IMWRITE_JPEG_OPTIMIZE, 1])
+            have[f'{slug}/{name}'] = {'view': r['view'], 'src': f'{slug}/{name}', 'aspect': r['aspect'], 'fov': r['fov']}
+        json.dump({'how': 'Made on a computer of ours with the open image model FLUX.2 klein, from the stored 3D picture at this exact camera, then checked against it.', 'pictures': [have[k] for k in sorted(have)]}, open(f, 'w'), indent=1)
+
+if __name__ == '__main__': {'render': render, 'align': align, 'place': place}[sys.argv[1]](*sys.argv[2:])
