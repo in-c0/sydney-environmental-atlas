@@ -32,6 +32,7 @@ export function createShell({ on, panelFor }) {
   function menu(v) { open = v; list.hidden = !v; pick.setAttribute('aria-expanded', String(v)); if (v) (list.querySelector('[aria-checked=true]') || list.firstChild).focus(); }
   list.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); menu(false); pick.focus(); } if (e.key === 'Tab') menu(false); });
   addEventListener('pointerdown', e => { if (open && !e.target.closest('#modes')) menu(false); }, true);
+  addEventListener('resize', () => { if (!open || pick.offsetParent || getComputedStyle(pick).display !== 'none') return; const had = list.contains(document.activeElement); menu(false); if (had) seg.querySelector('[aria-checked=true]')?.focus(); }); // turned to a layout that shows the five names
   $('modes').append(seg, pick, list); rove(seg); rove(list);
 
   // ---- rails
@@ -114,7 +115,7 @@ export function createShell({ on, panelFor }) {
       for (const b of [...seg.children, ...list.children]) { const v = b.dataset.mode === s.mode; b.setAttribute('aria-checked', String(v)); b.tabIndex = v ? 0 : -1; }
       pick.innerHTML = `<span>${MODES[s.mode].label}</span>${icon('chevron')}`; pick.setAttribute('aria-label', `Mode: ${MODES[s.mode].label}`);
       rail('left', s, ui); rail('right', s, ui); drawPanel(s, ui, force);
-      const st = sceneStatus(s), words = { measured: 'Measured', reconstructed: 'Reconstructed', imagined: 'Imagined' }[st.id], html = `<span class="glass s-${st.id}">${badge(st.id)}${words}</span>`; if (status._h !== html) { status.innerHTML = html; status._h = html; } status.setAttribute('aria-label', `${words}. What this view is based on`);
+      const st = ui.still ? { id: 'imagined' } : sceneStatus(s), words = ui.still ? 'AI picture' : { measured: 'Measured', reconstructed: 'Reconstructed', imagined: 'Imagined' }[st.id], html = `<span class="glass s-${st.id}">${badge(st.id)}${words}</span>`; if (status._h !== html) { status.innerHTML = html; status._h = html; } status.setAttribute('aria-label', `${words}${ui.still ? ', imagined' : ''}. What this view is based on`);
       A.undo.setAttribute('aria-disabled', String(!ui.canUndo)); A.undo.setAttribute('aria-label', ui.canUndo ? `Undo ${ui.canUndo}` : 'Undo'); A.save.querySelector('.dot')?.remove(); if (ui.dirty) A.save.querySelector('.ic').append(h('span', { class: 'dot' })); A.save.setAttribute('aria-label', ui.dirty ? 'Save view, changes not saved' : 'Save view');
       const cine = s.mode === 'cinema'; play.hidden = !cine; play.innerHTML = ui.playing ? icon('stop') + 'Stop' : icon('play') + 'Play'; play.setAttribute('aria-disabled', String(!s.doc.shots.length)); bar.hidden = !ui.playing;
       lastMode = s.mode;

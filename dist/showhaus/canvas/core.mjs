@@ -45,7 +45,11 @@ const COLOR = /^#[0-9a-f]{6}$/i, ITEM_ID = /^[pu]\d{1,4}$/;
 export const FLOORS = ['oak', 'tile', 'concrete', 'carpet'];
 export const MOVES = { hold: 'Hold', push: 'Push in', pan: 'Pan right' };
 
-export const planItems = plan => (plan.items || []).map(fromPlanItem).filter(Boolean);
+// A plan may leave out a size. The stored picture then uses the sizes of walk-pipeline/walkgen.py, so the app states those and no others.
+const DRAWN = { sofa: i => ({ w: i.len ?? 2.4, d: i.depth ?? 0.98, h: 0.84 }), armchair: () => ({ w: 0.95, d: 0.92, h: 0.84 }), coffee_table: i => ({ w: i.size ?? 0.9, d: i.size ?? 0.9, h: 0.35 }), dining: () => ({ h: 0.765 }), outdoor_table: () => ({ h: 0.765 }),
+  tv_unit: i => ({ w: i.len ?? 2.2 }), rug: i => ({ w: i.len ?? 2.6, d: i.depth ?? 3, h: 0.018 }), bed: () => ({ h: 1.1 }), bedside: () => ({ h: 0.5 }), floor_lamp: () => ({ w: 0.4, d: 0.4, h: 1.68 }), tall: i => ({ h: i.h ?? 2.3 }), kitchen_run: i => ({ w: (i.len ?? 3) + 0.04, h: 0.92 }),
+  island: i => ({ w: (i.len ?? 2.6) + 0.1, d: (i.depth ?? 0.94) + 0.1 + (i.stools ? 0.54 : 0), h: 0.92 }) };
+export const planItems = plan => (plan.items || []).map((p, n) => { const i = fromPlanItem(p, n); return i && { ...i, ...DRAWN[p.type]?.(p) }; }).filter(Boolean);
 export function yawTo(pos, look) { return Math.atan2(-(look[0] - pos[0]), look[1] - pos[1]); }
 export function homeCamera(view) { return { x: view.pos[0], y: view.pos[1], yaw: yawTo(view.pos, view.look), pitch: view.pitch || 0, fov: 64 }; }
 export const openingView = plan => plan.views.find(v => /^living|^family from/i.test(v.name)) || plan.views[0]; // the view that shows most of the home

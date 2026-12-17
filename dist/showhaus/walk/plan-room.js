@@ -4,6 +4,7 @@
 // Plan coords: x east, y north, metres. three: x = x, y = up, z = -y.
 import { CATALOGUE, edges, wallBoxes, bounds, rectOf } from './plan-core.js';
 
+// opts: ceiling false hides it; oak, a lighter board colour; ground false leaves the lawn to the caller; piece(item, group) → true when the caller drew the piece.
 const FLOOR = { oak: '#b98d5f', tile: '#d9d5cd', concrete: '#a8a59f', carpet: '#9b9387' };
 const rgb = (c, THREE) => Array.isArray(c) ? new THREE.Color().setRGB(c[0], c[1], c[2], THREE.SRGBColorSpace) : new THREE.Color(c);
 
@@ -58,7 +59,7 @@ export function buildRoom(THREE, plan, opts = {}) {
   const shape = new THREE.Shape(plan.outline.map(([x, y]) => new THREE.Vector2(x, y)));
   const floorG = new THREE.ShapeGeometry(shape); floorG.rotateX(-Math.PI / 2);
   const uv = floorG.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1.6, uv.getY(i) / 1.6);
-  const fcol = FLOOR[F.floor] || FLOOR.oak;
+  const fcol = (F.floor || 'oak') === 'oak' && opts.oak || FLOOR[F.floor] || FLOOR.oak;
   const floor = add(floorG, new THREE.MeshStandardMaterial({ color: '#ffffff', map: (F.floor || 'oak') === 'oak' ? plankTexture(THREE, fcol) : null, roughness: 0.7, ...((F.floor || 'oak') === 'oak' ? {} : { color: fcol }) }), root, false);
   floor.name = 'floor';
   const floors = [floor];
@@ -67,7 +68,7 @@ export function buildRoom(THREE, plan, opts = {}) {
     const m = add(g, mat('#b7aea0'), root, false); m.name = 'floor'; floors.push(m);
   }
   const ground = new THREE.PlaneGeometry(200, 200); ground.rotateX(-Math.PI / 2); ground.translate((bx0 + bx1) / 2, -0.06, -(by0 + by1) / 2);
-  add(ground, mat('#8fa27d'), root, false);
+  if (opts.ground === false) ground.dispose(); else add(ground, mat('#8fa27d'), root, false);
   const ceilingMesh = (() => {
     const g = new THREE.ShapeGeometry(shape); g.rotateX(-Math.PI / 2);
     const p = g.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, ceil(p.getX(i), -p.getZ(i)));
@@ -142,7 +143,7 @@ export function buildRoom(THREE, plan, opts = {}) {
       const B = (u0, u1, v0, v1, z0, z1, color, extra) => add(prism(THREE, rectFoot([u0, v0, u1, v1]), z0, z1), mat(color, extra), g);
       const legs = (hw, hd, z1, color) => { for (const sx of [-1, 1]) for (const sy of [-1, 1]) B(sx * hw - 0.025, sx * hw + 0.025, sy * hd - 0.025, sy * hd + 0.025, 0, z1, color); };
       const W = w / 2, D = d / 2;
-      switch (it.t) {
+      if (!opts.piece?.(it, g)) switch (it.t) {
         case 'sofa': case 'armchair': {
           const arm = Math.min(0.18, w * 0.12);
           B(-W, W, -D, D, 0.08, 0.42, col); B(-W, W, -D, -D + 0.2, 0.42, h, col);

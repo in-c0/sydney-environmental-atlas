@@ -4,6 +4,7 @@ import { CATALOGUE, MAX_ITEMS, rectOf, rectInRoom, snap, clearances, clashes } f
 import { createShell, h } from './shell.mjs';
 import { createPanels } from './panels.mjs';
 import { createHomeWorld } from './home-world.mjs';
+import { createStills } from './stills.mjs';
 import { createMapWorld } from './map-world.mjs';
 
 const $ = id => document.getElementById(id), app = $('app'), city = $('city'), marks = $('marks');
@@ -15,7 +16,7 @@ let canvas = $('home');
 
 const ui = { extra: null, panel: null, side: 'left', manip: false, playing: false, names: read(KEY + 'names') === '1', hint: false, baked: true, sun: null, draft: null, drawing: false, draftArea: [], zones: null,
   find: { busy: false, error: null, query: null, results: null, searched: 0 }, fact: { busy: false, error: null, data: null }, suburbs: [], formError: null, file: null, saved: 0, seek: 0, link: '', canShare: !!navigator.share,
-  canRecord: typeof MediaRecorder !== 'undefined' && !!canvas.captureStream, canUndo: null, canRedo: null, dirty: false };
+  canRecord: typeof MediaRecorder !== 'undefined' && !!canvas.captureStream, canUndo: null, canRedo: null, dirty: false, stills: read(KEY + 'stills') !== '0', still: false, hasStills: false };
 let store, shell, home = null, city3 = null, cityState = 'idle', homeState = 'loading', homeError = null, progress = 0, savedDoc = null, baseDoc = null, panelFocus = null, lookTo = '';
 const S = () => store.get(), isMap = () => MODES[S().mode].world === 'map', selected = () => S().doc.items.find(i => i.id === S().selected) || null;
 const say = t => { $('say').textContent = ''; requestAnimationFrame(() => { $('say').textContent = t; }); };
@@ -26,12 +27,15 @@ function refresh(force) {
   ui.canUndo = ui.drawing ? (ui.draftArea.length ? 'last corner' : null) : store.canUndo(); ui.canRedo = ui.drawing ? null : store.canRedo(); ui.dirty = s.doc !== savedDoc;
   if (ui.extra === 'share') ui.link = `${location.origin}${location.pathname}?home=${s.sceneId}#s=${encodeShare(s)}`;
   if (p && !wide()) creditsShut();
-  shell.render(s, ui, force); shell.gizmo(s, selected()); canvas.dataset.tool = s.tools[s.mode];
+  syncStill(); shell.render(s, ui, force); shell.gizmo(s, selected()); canvas.dataset.tool = s.tools[s.mode];
 }
 // On a small screen the map credits fold to their button while a panel is open. Opening them closes the panel.
 const creditsShut = () => { const c = city.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show'); if (c) { c.classList.remove('maplibregl-compact-show'); c.removeAttribute('open'); } };
 city.addEventListener('click', e => { if (e.target.closest('.maplibregl-ctrl-attrib-button') && ui.panel && !wide()) { ui.extra = null; setPanel(null); } }, true);
 let wantShow = false;
+// A photograph of the room view, once nothing moves. Any movement or change brings the 3D home back first.
+const stills = createStills({ after: canvas, base: './stills/', reduced, onChange: v => { ui.still = v; if (!inRefresh) refresh(); } }); let inRefresh = false;
+function syncStill() { if (!store) return; inRefresh = true; stills.sync(S(), { w: innerWidth, h: innerHeight, fov: home?.pose?.fov || 64, still: !!home && homeState === 'ready' && ui.stills && !home.moving && !ui.playing && !ui.manip && !held.size }); inRefresh = false; ui.hasStills = stills.any; }
 function light() { // which lighting, and whether the ceiling is open
   if (!home) return; const s = S(), high = home.pose && home.pose.p.y > 2.4, above = s.cam.kind === 'above' || (home.moving && high); wantShow = home.moving && high;
   home.show(lighting(ui.playing ? { ...s, cam: { ...s.cam, kind: 'walk' } } : above ? { ...s, cam: { ...s.cam, kind: 'above' } } : s), above && !ui.playing);
@@ -99,11 +103,11 @@ async function openHome(slug, fromLink) {
   if (fromLink && !linked) shell.toast('That link could not be read, so this is the home as it was.', 5000);
   else if (linked) shell.toast(mineSaved ? 'Opened from a link. Your own saved version stays until you press Save view.' : 'Opened from a link. Press Save view to keep it.', 5000);
   if (quick) { syncHome(); return; }
-  if (home) { home.dispose(); home = null; } if (drawn) freshCanvas(); drawn = true; lost = false; // never two homes on one canvas, even when one is still loading
+  stills.load(slug).then(() => { if (mine === turn) refresh(); }); if (home) { home.dispose(); home = null; } if (drawn) freshCanvas(); drawn = true; lost = false; // never two homes on one canvas, even when one is still loading
   let made; try { made = await createHomeWorld({ canvas: $('home'), plan, base: `../walk/data/${slug}/`, onProgress: p => { if (mine === turn) { progress = p; cover(); } } }); }
   catch (e) { if (mine === turn) { homeState = /webgl/i.test(e.message) ? 'nogl' : 'error'; homeError = 'The 3D code did not arrive.'; cover(); } return; }
   if (mine !== turn) { made.dispose(); return; } home = made;
-  home.resize(innerWidth, innerHeight); home.setDoc(S().doc); home.setCamera(S().cam, 0); home.show('live', S().cam.kind === 'above'); home.onSwap = holdPicture; home.onDraw = () => { if (wantShow) light(); drawMarks(); };
+  home.resize(innerWidth, innerHeight); home.setDoc(S().doc); home.setCamera(S().cam, 0); home.show('live', S().cam.kind === 'above'); home.onSwap = holdPicture; home.onDraw = () => { if (wantShow) light(); const was = ui.still; syncStill(); if (was !== ui.still) refresh(); drawMarks(); };
   try { await home.loadBaked(); ui.baked = true; } catch { ui.baked = false; }
   if (mine !== turn) return; homeState = 'ready'; syncHome(); home.setActive(!isMap()); cover(); refresh(true); hint();
   if (!ui.baked) shell.toast('The stored light did not load. You are seeing live light.', 5000);
@@ -167,6 +171,7 @@ const act = {
   say: t => shell.toast(t),
   mode(m) { if (m === S().mode) return; drop(); stop(); shell.toast('', 0); cancelDraft(); ui.extra = null; ui.formError = null; const on = document.activeElement, scene = keyed && (on === $('home') || city.contains(on)); store.set({ mode: m }, 'ui'); enterWorld(); if (scene) focusScene(); say(`${MODES[m].label} mode`); hint(); },
   open(id) { if (!['panel', 'both'].includes(toolDef(S().mode, id)?.[2])) return; setPanel(id); shell.focusPanel(); },
+  stills(v) { ui.stills = v; write(KEY + 'stills', v ? '1' : '0'); refresh(true); },
   // home
   room(v) { setCam('walk', homeCamera(v), GLIDE); say(v.name); },
   view(k) { if (k !== S().cam.kind) setCam(k, {}, GLIDE); },
@@ -312,7 +317,7 @@ const held = new Set(); let walkRaf = 0, walkT = 0;
 function stride(now) { const dt = Math.min(0.05, (now - walkT) / 1000); walkT = now; if (!held.size || isMap() || ui.playing) { walkRaf = 0; return; }
   const f = (held.has('w') ? 1 : 0) - (held.has('s') ? 1 : 0), r = (held.has('d') ? 1 : 0) - (held.has('a') ? 1 : 0), t = (held.has('q') || held.has('ArrowLeft') ? 1 : 0) - (held.has('e') || held.has('ArrowRight') ? 1 : 0), v = (held.has('ArrowUp') ? 1 : 0) - (held.has('ArrowDown') ? 1 : 0), s = S();
   if (f || r) { if (s.cam.kind === 'walk') walk(f * 1.9 * dt, r * 1.9 * dt); else { const c = s.cam.above; setCam('above', { x: clamp(c.x + (Math.cos(c.yaw) * r - Math.sin(c.yaw) * f) * 4 * dt, -5, 60), y: clamp(c.y + (Math.sin(c.yaw) * r + Math.cos(c.yaw) * f) * 4 * dt, -5, 60) }); } } if (t || v) look(t, v, 1.5 * dt); walkRaf = requestAnimationFrame(stride); }
-addEventListener('keyup', e => { held.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); if (e.key === 'Meta') held.clear(); }); addEventListener('blur', () => held.clear());
+addEventListener('keyup', e => { held.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); if (e.key === 'Meta') held.clear(); if (!held.size) home?.redraw(); }); addEventListener('blur', () => { held.clear(); home?.redraw(); });
 addEventListener('keydown', e => {
   if (!store) return; const el = document.activeElement, typing = el?.matches?.('input:not([type=range]), textarea'), k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
   if ((e.metaKey || e.ctrlKey) && !e.altKey) { if (typing) return; if (k === 'z') { e.preventDefault(); if (ui.playing) return; e.shiftKey ? act.redo() : act.undo(); } else if (k === 'y') { e.preventDefault(); if (!ui.playing) act.redo(); } else if (k === 's') { e.preventDefault(); act.save(); } return; }
