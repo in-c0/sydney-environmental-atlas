@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Spatial Canvas · SHOWHAUS</title>
+<meta name="description" content="One home to explore, furnish and film, with Sydney homes for rent and public records on the map.">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#202724">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400..700&display=swap">
+<link rel="stylesheet" href="./canvas.css">
+<script type="importmap">{"imports":{"three":"../walk/three.module.js"}}</script>
+</head>
+<body>
+<div id="app" data-boot>
+  <div id="world">
+    <canvas id="home" tabindex="0" role="application" aria-label="The home in 3D" aria-describedby="homeHelp"></canvas>
+    <div id="city" hidden></div>
+    <svg id="marks" aria-hidden="true"></svg>
+    <p id="homeHelp" class="sr">W A S D walk, arrow keys turn. With a piece selected in Furnish, arrow keys move it, R turns it and Delete removes it. Enter acts at the centre of the view.</p>
+  </div>
+  <div id="cover" role="status"></div>
+  <header id="top">
+    <div id="modes"></div>
+    <button id="status" type="button"></button>
+  </header>
+  <div id="left" class="rail glass"></div>
+  <section id="panel" class="glass" aria-labelledby="panelTitle" hidden></section>
+  <div id="right" class="rail glass"></div>
+  <div id="orient"></div>
+  <div id="take"></div>
+  <div id="actions" class="glass" role="toolbar" aria-label="Project"></div>
+  <div id="say" class="sr" role="status" aria-live="polite"></div>
+  <div id="toast" class="glass" role="status"></div>
+</div>
+<noscript>Spatial Canvas needs JavaScript.</noscript>
+<script src="../lib/core.js"></script>
+<script type="module" src="./app.mjs"></script>
+</body>
+</html>
