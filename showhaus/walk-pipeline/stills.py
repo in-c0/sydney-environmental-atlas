@@ -37,8 +37,8 @@ OUT = 'Clear blue sky above the dark blue-grey fence, round leafy trees behind t
 BENCH = 'On grey timber decking one plain rectangular timber table with straight square black legs and two plain benches. '
 DETAIL = {
     'buildtec-erina-0-wide': [((.60, .22, 1, .86), 'Oak dining table and white chairs with black legs on one continuous pale oak indoor floor, white cone pendant, black framed glass doors, outside a timber table on grey decking. ' + OUT), ((.66, .52, 1, 1), 'White dining chairs with thin black legs standing on one continuous indoor floor of warm pale oak boards, in soft sunlight; the rounded white arm of a linen sofa at left. Indoors only, no outdoor decking. ')],
-    'buildtec-erina-1-wide': [((.49, .21, .90, .78), 'Wide glass sliding door of four clear panes in black aluminium frames, a dark steel post outside at left, a flat plain grey patio roof. ' + BENCH + OUT)],
-    'buildtec-erina-2-wide': [((0, 0, .20, 1), 'At left a strip of a glass door in a black frame, outside a plain flat patio roof, grey decking. Right of the frame a solid plain white wall and white skirting on a pale oak floor. ' + OUT)],
+    'buildtec-erina-1-wide': [((.49, .21, .90, .78), 'Seen from inside a room: pale oak indoor floor, an oak dining table with white chairs in front at left, and behind them a wide glass sliding door of four clear panes in black frames with no reflections. Outside the glass: one straight dark steel post at left, a flat plain grey patio roof. ' + BENCH + OUT)],
+    'buildtec-erina-2-wide': [((0, 0, .20, 1), 'At left a strip of a glass door in a black frame, outside one round leafy green tree behind a fence, a plain flat patio roof above, grey decking below. Right of the frame a solid plain white wall with white skirting on a pale oak floor with soft sun. ' + OUT)],
     'buildtec-erina-3-wide': [((.05, .18, .36, .68), 'Black framed window of two panes in a pale grey wall, seen from outside. Inside a white kitchen: white bench with a black tap and a bowl, steel two-door fridge with black handles, plain cream door, black television, end of a cream sofa with a teal cushion, two white cone pendants. '),
         ((.47, .26, .68, .80), 'Sliding door of four clear panes with slim dark frames, all closed, seen from outside, pale oak floor, dining chairs and a window inside, a plain timber bench outside. '), ((.63, 0, 1, .55), 'Flat white patio roof, dark steel post. ' + OUT)],
     'buildtec-erina-4-wide': [((.17, .31, .49, .66), 'Wide glass sliding door of four clear panes in black frames, a dark straight steel post outside, oak dining table with a vase and white chairs in front, white cone pendant. ' + BENCH + OUT)],
@@ -93,7 +93,7 @@ def align(cond, raw, seed, out):
                 c0 = float(np.corrcoef(A.ravel(), B.ravel())[0, 1])
                 try: cc, M = cv2.findTransformECC(A, B, M, cv2.MOTION_HOMOGRAPHY, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 300, 1e-6), None, 5)
                 except cv2.error: print(v, 'could not be aligned'); continue
-                w = cv2.warpPerspective(b, M, (W, H), flags=cv2.INTER_LANCZOS4 | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE)
+                w = cv2.warpPerspective(b, M, (W, H), flags=cv2.INTER_LANCZOS4 | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REFLECT_101)
                 q = np.float32([[[0, 0], [W, 0], [W, H], [0, H]]]).reshape(-1, 1, 2); moved = float(np.abs(cv2.perspectiveTransform(q, M) - q).max())
                 # what is left: local shift of 96 px tiles that hold clear edges
                 E = edges(w, cv2, np); left = []; T = 96; R = 32
@@ -104,7 +104,7 @@ def align(cond, raw, seed, out):
                         r = cv2.matchTemplate(E[y - R:y + T + R, x - R:x + T + R], t, cv2.TM_CCOEFF_NORMED); _, best, _, p = cv2.minMaxLoc(r)
                         if best < 0.6: continue  # other contents here, such as leaves: for the eye to judge
                         off = math.hypot(p[0] - R, p[1] - R); left.append(0 if r[R, R] > best - 0.1 else off)  # a long edge matches all along itself
-                dx, dy = round(W * TRIM / 2), round(H * TRIM / 2); cv2.imwrite(f'{out}/{v}.png', w[dy:H - dy, dx:W - dx])
+                dx, dy = round(W * TRIM / 2), round(H * TRIM / 2); cv2.imwrite(f'{out}/{v}.png', w[dy:H - dy, dx:W - dx]); os.makedirs(f'{out}/full', exist_ok=True); cv2.imwrite(f'{out}/full/{v}.png', w)
                 cam = 2 * math.degrees(math.atan(math.tan(math.radians(fov / 2)) * (H - 2 * dy) / H))
                 rows.append({'v': v, 'home': slug, 'view': name, 'aspect': round((W - 2 * dx) / (H - 2 * dy), 5), 'fov': round(cam, 3), 'left95': round(float(np.percentile(left, 95)) / W * 100, 2) if left else None})
                 print(f'{v:26} edge match {c0:.2f} -> {cc:.2f}  moved {moved:.0f}px  left median {np.median(left) / W * 100:.2f}% p95 {np.percentile(left, 95) / W * 100:.2f}% of width ({len(left)} tiles)')
@@ -115,7 +115,7 @@ PICK = {
     'buildtec-erina-0-wide': (12, [(0, 22, (.72, .22, 1, .86))]), 'buildtec-erina-1-wide': (13, [(0, 22, (.515, .305, .655, .60))]), 'buildtec-erina-2-wide': (13, [(0, 21, (0, .42, .20, .95)), (0, 21, (.078, .28, .20, .50))]),
     'buildtec-erina-3-wide': (13, [(0, 21, (.072, .205, .338, .655)), (1, 22, (.492, .29, .641, .75))]), 'buildtec-erina-4-wide': (12, [(0, 21, (.19, .33, .465, .60))]),
     'buildtec-avalon-0-wide': (12, [(0, 22, None)]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .33, .466, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, None)]),
-    'buildtec-avalon-3-wide': (12, [(0, 22, None), (1, 21, (.225, .30, .36, .62))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63))]), 'buildtec-avalon-5-wide': (12, [])}
+    'buildtec-avalon-3-wide': (12, [(0, 22, None), (1, 21, (.225, .30, .36, .62))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63)), (0, 22, (.495, .215, .53, .42))]), 'buildtec-avalon-5-wide': (12, [])}
 
 def settle(a, b, cv2, np, T=420):  # b moved onto a, window by window, smoothly: what one flat move for the whole picture leaves over
     H, W = a.shape[:2]; A, B = edges(a, cv2, np), edges(b, cv2, np); yy, xx = np.mgrid[0:H, 0:W].astype('float32'); sx = np.zeros((H, W), 'float32'); sy = sx.copy(); sw = sx + 1e-6; most = 0
@@ -129,27 +129,28 @@ def settle(a, b, cv2, np, T=420):  # b moved onto a, window by window, smoothly:
                     if cc > was + .01 and math.hypot(M[0, 2], M[1, 2]) < 32: dx, dy = M[0, 2], M[1, 2]
                 except cv2.error: pass
             g = np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * 110 ** 2)); sx += g * dx; sy += g * dy; sw += g; most = max(most, math.hypot(dx, dy))
-    return cv2.remap(b, xx + sx / sw, yy + sy / sw, cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE), most
+    return cv2.remap(b, xx + sx / sw, yy + sy / sw, cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT_101), most
 
 def join(cond, parts, out, *seeds):
     import cv2, numpy as np
     os.makedirs(out, exist_ok=True); dirs = dict(x.split('=') for x in seeds); rows = []; W, H, _ = SHAPE['wide']; dx, dy = round(W * TRIM / 2), round(H * TRIM / 2)
     for v, (seed, use) in PICK.items():
-        src = dirs[str(seed)]; rows += [r for r in json.load(open(f'{src}/rows.json')) if r['v'] == v]; model = cv2.imread(f'{cond}/{v}.png'); pic = cv2.imread(f'{src}/{v}.png'); trim = model[dy:H - dy, dx:W - dx]; pic, most = settle(trim, pic, cv2, np); pic = match(pic, trim, cv2, np).astype('float32'); print(f'{v}: settled by up to {most:.0f} px')
+        src = dirs[str(seed)]; rows += [r for r in json.load(open(f'{src}/rows.json')) if r['v'] == v]; model = cv2.imread(f'{cond}/{v}.png'); pic, most = settle(model, cv2.imread(f'{src}/full/{v}.png'), cv2, np); pic = match(pic, model, cv2, np).astype('float32')[dy:H - dy, dx:W - dx]; print(f'{v}: settled by up to {most:.0f} px')
         for n, s2, part in use:
             x0, y0, x1, y1 = crop_of(DETAIL[v][n][0], W, H); a = cv2.imread(f'{parts}/{v}-{n}-model.png'); b, most = settle(a, cv2.imread(f'{parts}/{v}-{n}-s{s2}.png'), cv2, np); w, h = x1 - x0, y1 - y0; b = match(b, a, cv2, np, a.shape[1] / w)
-            b = cv2.resize(b, (w, h), interpolation=cv2.INTER_AREA).astype('float32'); full = cv2.copyMakeBorder(pic, dy, dy, dx, dx, cv2.BORDER_REPLICATE); old = full[y0:y1, x0:x1]
+            b = cv2.resize(b, (w, h), interpolation=cv2.INTER_AREA).astype('float32'); full = cv2.copyMakeBorder(pic, dy, dy, dx, dx, cv2.BORDER_REFLECT_101); old = full[y0:y1, x0:x1]
             if part: u = crop_of(part, W, H); l, t, r, d = [max(0, u[0] - x0), max(0, u[1] - y0), min(w, u[2] - x0), min(h, u[3] - y0)]
             else: l, t, r, d = 0, 0, w, h
             rim = max(6, round(min(r - l, d - t) * .05)); X, Y = np.arange(w) + .5, np.arange(h) + .5; up = lambda z: np.clip(z / rim, 0, 1).astype('float32')
             m = (up(Y - t) if y0 + t > dy else up(Y - t + rim)) * (up(d - Y) if y0 + d < H - dy else 1); m = m[:, None] * ((up(X - l) if x0 + l > dx else up(X - l + rim)) * (up(r - X) if x0 + r < W - dx else 1))[None, :]
-            ring = (m < .95) & (m > .02); gain = np.median(old[ring] + 4, 0) / np.median(b[ring] + 4, 0) if ring.any() else 1; b = np.clip(b * np.clip(gain, .9, 1.1), 0, 255)  # same brightness and colour as the picture around it
+            ring = ((m < .95) & (m > .02)).astype('float32'); sig = max(12, min(r - l, d - t) / 4); soft = lambda a: cv2.GaussianBlur(a, (0, 0), sig)  # the difference at the rim is carried softly inwards, so no step shows
+            diff = np.clip(cv2.GaussianBlur(old, (0, 0), 4) - cv2.GaussianBlur(b, (0, 0), 4), -36, 36); b = np.clip(b + np.dstack([soft(diff[..., i] * ring) for i in range(3)]) / (soft(ring) + 1e-3)[..., None], 0, 255)
             full[y0:y1, x0:x1] = b * m[..., None] + old * (1 - m[..., None]); pic = full[dy:H - dy, dx:W - dx]; print(f'   part {n}: settled by up to {most:.0f} px')
         cv2.imwrite(f'{out}/{v}.png', np.clip(pic, 0, 255).astype('uint8'))
     json.dump(rows, open(f'{out}/rows.json', 'w'), indent=1)
 
 def match(p, c, cv2, np, z=1, k=.8):  # p takes the broad light and wall colour of c and keeps its own fine texture. z: how much p is enlarged
-    n = max(3, round(90 * z)); blur = lambda a: cv2.blur(a, (n, n)); lin = lambda a: np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4).astype('float32'); srgb = lambda a: np.where(a <= .0031308, a * 12.92, 1.055 * np.clip(a, 1e-6, None) ** (1 / 2.4) - .055)
+    blur = lambda a: cv2.GaussianBlur(a, (0, 0), 30 * z); lin = lambda a: np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4).astype('float32'); srgb = lambda a: np.where(a <= .0031308, a * 12.92, 1.055 * np.clip(a, 1e-6, None) ** (1 / 2.4) - .055)
     p, c = p.astype('float32') / 255, c.astype('float32') / 255; P, C, g = lin(p), lin(c), cv2.cvtColor(p, cv2.COLOR_BGR2GRAY); d = np.log(C + .02) - np.log(P + .02); light = d.mean(2); mg = blur(g); md = blur(light); e = (blur(g * light) - mg * md) / (blur(g * g) - mg * mg + .01)
     low = (blur(e) * g + blur(md - e * mg))[..., None]  # brightness: an edge-keeping blur, guided by the picture
     # colour: only from surfaces that are near white or wood in the model, so a blue sky or green lawn does not tint the wall beside it

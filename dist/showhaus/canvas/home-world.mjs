@@ -4,6 +4,7 @@
 // The app decides which applies (core.lighting); this file only draws it. Plan coords: x east, y north, metres. three = (x, z, -y).
 import { rectOf, CATALOGUE } from '../walk/plan-core.js';
 import { createPieces } from './pieces.mjs';
+import { uprightFov } from './core.mjs';
 const LEVEL = { 'buildtec-avalon': [1.1, 0.5] }; // sky and bounced light in the rooms of the stored picture, next to Erina
 const EYE = 1.5, SYD = [-33.87, 151.21];
 
@@ -105,7 +106,7 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
   const poseOf = cam => { if (cam.kind === 'walk') { const c = cam.walk; return { p: new THREE.Vector3(c.x, EYE, -c.y), yaw: c.yaw, pitch: c.pitch, fov: portraitFov(c.fov) }; }
     const c = cam.above, up = Math.sin(-c.pitch) * c.dist, back = Math.cos(c.pitch) * c.dist, k = W < H ? Math.min(2, H / W * 0.95) : 1;
     return { p: new THREE.Vector3(c.x + Math.sin(c.yaw) * back * k, up * k, -(c.y - Math.cos(c.yaw) * back * k)), yaw: c.yaw, pitch: c.pitch, fov: 50 }; };
-  const portraitFov = f => W < H ? Math.min(88, f * 1.28) : f; // a phone held upright sees the same width of room
+  const portraitFov = f => uprightFov(f, W, H);
   const put = v => { camera.position.copy(v.p); camera.rotation.set(v.pitch, v.yaw, 0); if (camera.fov !== v.fov) { camera.fov = v.fov; camera.updateProjectionMatrix(); } cur = { p: v.p.clone(), yaw: v.yaw, pitch: v.pitch, fov: v.fov }; dirty = true; };
   function setCamera(cam, ms = 0) {
     const to = poseOf(cam); if (!cur || !ms) { glide = null; put(to); return; }
