@@ -240,6 +240,8 @@ def place(src, app, *passed):
             have[f'{slug}/{name}'] = {'view': r['view'], 'src': f'{slug}/{name}', 'aspect': r['aspect'], 'fov': r['fov']}
         json.dump({'how': 'Made on a computer of ours with the open image model FLUX.2 klein, from the stored 3D picture at this exact camera, then checked against it.', 'pictures': [have[k] for k in sorted(have)]}, open(f, 'w'), indent=1)
 
+SHADES = {'buildtec-erina-4-wide': [((.5735, .3885), (.5868, .3885), (.5878, .396), (.5878, .4215), (.5695, .4215), (.5725, .392))]}  # half hidden, so named by hand
+
 def lamps(cond, app):
     """The lamps are lit in the 3D home but came out dull, and faded into the wall. Lights up the shades only, where the model has them. Run once on fresh pictures."""
     import cv2, numpy as np, glob
@@ -247,6 +249,7 @@ def lamps(cond, app):
     for f in sorted(glob.glob(f'{app}/*/*-wide.jpg')):
         slug, name = f[:-4].split('/')[-2:]; src = Image.open(f); p = np.asarray(src.convert('RGB')) / 255.; H, W, _ = p.shape
         m = cv2.imread(f'{cond}/{slug}-{name}.png'); h, w, _ = m.shape; x, y = round(w * .0175), round(h * .0175); m = cv2.resize(m[y:h - y, x:w - x], (W, H), interpolation=cv2.INTER_AREA)
+        soft = cv2.GaussianBlur(p.astype('float32'), (0, 0), 1); edge = np.sqrt(sum(cv2.Sobel(soft, cv2.CV_32F, *o, ksize=3) ** 2 for o in ((1, 0), (0, 1))).max(2)) / 8
         n, l, st, _ = cv2.connectedComponentsWithStats(((m.min(2) > 245) & (m.max(2) > 253)).astype('uint8')); glow = np.zeros((H, W), 'float32'); got = 0
         for k in range(1, n):
             bx, by, bw, bh, area = st[k]; one = l == k
@@ -255,8 +258,20 @@ def lamps(cond, app):
             if not 1.12 < b / max(t, 1) < 2.6: continue  # a shade is narrow at the top and wide at the foot
             mid = [np.where(one[by + r])[0].mean() for r in (max(1, bh // 8), bh - max(2, bh // 8))]
             if abs(mid[0] - mid[1]) > bw * .07: continue  # and even on both sides; a sunlit cupboard door is not
-            got += 1; e = max(1, round(bw * .03)); full = np.zeros((H, W), 'uint8'); cv2.fillConvexPoly(full, cv2.convexHull(np.argwhere(one)[:, ::-1].astype('int32')), 1); core = cv2.erode(full, np.ones((2 * e + 1,) * 2, 'uint8')).astype('float32'); core = cv2.GaussianBlur(core, (0, 0), max(.8, bw * .022))
+            got += 1; hull = cv2.convexHull(np.argwhere(one)[:, ::-1].astype('int32'))[:, 0].astype('float32'); mid = hull.mean(0)
+            ring = np.concatenate([a + (b - a) * np.linspace(0, 1, 24, endpoint=False)[:, None] for a, b in zip(hull, np.roll(hull, -1, 0)) if np.hypot(*(b - a)) > 3]); r = max(2, round(bw * .09)); best = (-1,)
+            for sx in np.arange(.92, 1.13, .04):  # the painted shade sits a few pixels off the model's: find the outline where the picture itself changes
+                for sy in np.arange(.92, 1.13, .04):
+                    q = (ring - mid) * (sx, sy) + mid
+                    for ox in range(-r, r + 1):
+                        for oy in range(-r, r + 1):
+                            u = np.round(q + (ox, oy)).astype(int); u[:, 0] = u[:, 0].clip(0, W - 1); u[:, 1] = u[:, 1].clip(0, H - 1); v = np.minimum(edge[u[:, 1], u[:, 0]], .12).mean() - .0006 * (abs(ox) + abs(oy)) - .02 * (abs(sx - 1) + abs(sy - 1))
+                            if v > best[0]: best = (v, sx, sy, ox, oy)
+            own = (hull - mid) * best[1:3] + mid + best[3:]; full = np.zeros((H, W), 'uint8'); cv2.fillConvexPoly(full, np.round(own).astype('int32'), 1); by, bh = int(own[:, 1].min()), int(np.ptp(own[:, 1]))
+            core = cv2.GaussianBlur(cv2.erode(full, np.ones((3, 3), 'uint8')).astype('float32'), (0, 0), .9) * full
             fall = np.clip(.62 + .38 * (np.arange(H) - by) / bh, 0, 1)[:, None]; glow = np.maximum(glow, core * fall)  # a little stronger toward the foot, where the bulb hangs
+        for poly in SHADES.get(f'{slug}-{name}', []):
+            got += 1; full = np.zeros((H, W), 'uint8'); cv2.fillConvexPoly(full, np.round(np.float32(poly) * (W, H)).astype('int32'), 1); glow = np.maximum(glow, cv2.GaussianBlur(full.astype('float32'), (0, 0), .7) * full * .9)
         if not got: print(slug, name, 'no lamp'); continue
         lit = 1 - (1 - p) * (1 - glow[..., None] * np.array([.86, .80, .66])); Image.fromarray((lit * 255).round().astype('uint8')).save(f, qtables=src.quantization, subsampling=2, optimize=True, progressive=True); print(slug, name, 'lamps', got)
 
