@@ -66,9 +66,9 @@ Evidence grade: MEASURED_UNREPRODUCED. All checks ran on one Mac. The maker ran 
 | B1-6 mode menu on turning | PASS |
 | B1-7 WebKit: load, modes, drag, undo, save, reload | PASS in a macOS web view |
 | B1-8 no blocker or major left | PASS at 3affbf2. Round 1: 2 majors, 8 minors. Round 2: 1 new major made by a fix. Round 3, same independent reviewer: all fixed, no blocker or major. Open and older than this work: if the system cancels a touch on the time slider, the hour changes without an undo step |
-| P-1, P-2, P-5 to P-8 the still-picture switch | PASS, 50 checks, most with plain pink stand-in pictures |
-| P-3, P-4 the pictures themselves | **1 of 11 room views has a picture that passed**: Avalon, Family from the hall, wide windows only. 30 made; the others failed or were not checked. Those views, and every phone window, show the 3D home |
-| P-9 visual review of the change | PASS in round 2 for that one scene on desktop (`design/reviews/chatgpt-still-1-2.md`) |
+| P-1, P-2, P-5 to P-8 the still-picture switch | PASS, 54 checks at dfdcfba, most with plain pink stand-in pictures; rerun with all eleven pictures is queued |
+| P-3, P-4 the pictures themselves, on the stricter P-4 of 2026-12-18 | **11 of 11 room views have a picture that passed** an independent check against the model (rounds 7 to 13), wide windows only. Every phone window still shows the 3D home: the first tall set invented objects and was rejected. Known and accepted as minor: a few added wall outlets and switches, a post lighter than in the model, short pale stretches of ceiling line |
+| P-9 visual review of the change | PASS in round 2 for one scene on desktop (`design/reviews/chatgpt-still-1-2.md`). That picture has since been remade; **not repeated** for the eleven pictures now in the app |
 
 Found on the way: in the version now public, the aiming cross for measuring by keyboard is hidden behind the room. Fixed here, with a check.
 
