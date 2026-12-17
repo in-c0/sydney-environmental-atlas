@@ -65,8 +65,8 @@ Evidence grade: MEASURED_UNREPRODUCED. All checks ran on one Mac. The maker ran 
 | B1-5 the shell's own browser gate | PASS, 80 of 80 at 6fa0a1e; the version it replaces also has 80 of 80 |
 | B1-6 mode menu on turning | PASS |
 | B1-7 WebKit: load, modes, drag, undo, save, reload | PASS in a macOS web view |
-| B1-8 no blocker or major left | Round 1: 2 majors, 8 minors, all fixed. Re-review: see the pull request |
-| P-1, P-2, P-5 to P-8 the still-picture switch | PASS, 41 checks with plain pink stand-in pictures |
+| B1-8 no blocker or major left | PASS at 3affbf2. Round 1: 2 majors, 8 minors. Round 2: 1 new major made by a fix. Round 3, same independent reviewer: all fixed, no blocker or major. Open and older than this work: if the system cancels a touch on the time slider, the hour changes without an undo step |
+| P-1, P-2, P-5 to P-8 the still-picture switch | PASS, 46 checks with plain pink stand-in pictures |
 | P-3, P-4 the pictures themselves | **No picture has passed yet.** Round 1: 9 made, 9 rejected. The app ships none and shows the 3D home |
 | P-9 visual review of the change | Not done: it needs real pictures |
 
