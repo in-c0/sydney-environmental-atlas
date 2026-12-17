@@ -2,6 +2,12 @@
  "how": "Made on a computer of ours with the open image model FLUX.2 klein, from the stored 3D picture at this exact camera, then checked against it.",
  "pictures": [
   {
+   "view": "Kitchen",
+   "src": "buildtec-avalon/0-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
    "view": "Dining",
    "src": "buildtec-avalon/1-wide.jpg",
    "aspect": 1.77698,
@@ -14,8 +20,20 @@
    "fov": 64.193
   },
   {
+   "view": "Alfresco",
+   "src": "buildtec-avalon/3-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
    "view": "From the hall",
    "src": "buildtec-avalon/4-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
+   "view": "Family from the hall",
+   "src": "buildtec-avalon/5-wide.jpg",
    "aspect": 1.77698,
    "fov": 64.193
   }
