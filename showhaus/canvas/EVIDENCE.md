@@ -62,14 +62,14 @@ Evidence grade: MEASURED_UNREPRODUCED. All checks ran on one Mac. The maker ran 
 | B1-2 live noon at most half as far from the stored picture as before | Erina PASS in 5 of 5 views. **Avalon FAIL in 5 of 6** (0.51 to 0.65, needs 0.50). The stored picture has a low sun; live light uses the real sun of the day, nearly overhead in December. Not faked to pass |
 | B1-3 other pages that use the same room builder unchanged | PASS: 96 rooms and pieces built by both versions are identical |
 | B1-4 drag p95 at most 33 ms | PASS on 2 of 2 runs on a calm machine (33.4 ms, two screen frames). 50 ms and 33.5 ms were seen under heavy load |
-| B1-5 the shell's own browser gate | PASS, 80 of 80 at 6fa0a1e; the version it replaces also has 80 of 80 |
+| B1-5 the shell's own browser gate | 80 of 80 at 6fa0a1e. **78 of 80 at 3affbf2** while another program used the graphics processor: a 2 px overlap during a panel's first frames, and low frame rate. To be run again on an idle machine |
 | B1-6 mode menu on turning | PASS |
 | B1-7 WebKit: load, modes, drag, undo, save, reload | PASS in a macOS web view |
 | B1-8 no blocker or major left | PASS at 3affbf2. Round 1: 2 majors, 8 minors. Round 2: 1 new major made by a fix. Round 3, same independent reviewer: all fixed, no blocker or major. Open and older than this work: if the system cancels a touch on the time slider, the hour changes without an undo step |
-| P-1, P-2, P-5 to P-8 the still-picture switch | PASS, 46 checks with plain pink stand-in pictures |
-| P-3, P-4 the pictures themselves | **No picture has passed yet.** Round 1: 9 made, 9 rejected. The app ships none and shows the 3D home |
-| P-9 visual review of the change | Not done: it needs real pictures |
+| P-1, P-2, P-5 to P-8 the still-picture switch | PASS, 50 checks, most with plain pink stand-in pictures |
+| P-3, P-4 the pictures themselves | **1 of 11 room views has a picture that passed**: Avalon, Family from the hall, wide windows only. 30 made; the others failed or were not checked. Those views, and every phone window, show the 3D home |
+| P-9 visual review of the change | PASS in round 2 for that one scene on desktop (`design/reviews/chatgpt-still-1-2.md`) |
 
 Found on the way: in the version now public, the aiming cross for measuring by keyboard is hidden behind the room. Fixed here, with a check.
 
-Pictures: `evidence/B1-live-before.jpg`, `B1-live-after.jpg`, `B1-above-after.jpg`, `B1-phone-after.jpg`.
+Pictures: `evidence/B1-live-before.jpg`, `B1-live-after.jpg`, `B1-above-after.jpg`, `B1-phone-after.jpg`, `photo-avalon-hall.jpg` (3D above, picture below).

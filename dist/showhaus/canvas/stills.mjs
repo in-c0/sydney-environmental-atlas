@@ -4,6 +4,8 @@ import { homeCamera, lighting } from './core.mjs';
 
 const near = (a, b) => ['x', 'y', 'yaw', 'pitch', 'fov'].every(k => Math.abs(a[k] - b[k]) < 1e-4), tan = deg => Math.tan(deg * Math.PI / 360);
 
+const same = (a, b) => a === b || a.p.distanceToSquared(b.p) < 1e-10 && ['yaw', 'pitch', 'fov'].every(k => Math.abs(a[k] - b[k]) < 1e-6); // two drawn cameras
+
 // The picture that fits this state and window, with its size on screen, or null. fov: the camera's upright angle in this window.
 export function stillFor(s, list, { w, h, fov }) {
   if (!list?.length || s.mode !== 'explore' || s.cam.kind !== 'walk' || s.tools.explore === 'measure' || lighting(s) !== 'baked') return null;
@@ -23,11 +25,11 @@ export function createStills({ after, base, reduced, onChange }) {
     el, get on() { return on; }, get how() { return how; }, get any() { return !!list?.length; },
     async load(id) { hide(true); slug = id; list = null; src = null; how = ''; bad.clear(); try { const j = await fetch(`${base}${id}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }); if (slug === id) { list = j.pictures; how = j.how; } } catch { /* no pictures: the 3D home is enough */ } },
     sync(s, { w, h, fov, still, pose }) { // still: nothing is moving and the person wants pictures. Once the camera moves the picture is gone in the same frame; it fades only over an unmoved view
-      const moving = !pose || !at || !near(pose, at); const p = still && slug === s.sceneId ? stillFor(s, list, { w, h, fov }) : null; if (!p || performance.now() - (bad.get(p.src) ?? -1e9) < 8000) return hide(moving); // after a failed request it tries again, but not at once
+      const moving = !pose || !at || !same(pose, at); const p = still && slug === s.sceneId ? stillFor(s, list, { w, h, fov }) : null; if (!p || performance.now() - (bad.get(p.src) ?? -1e9) < 8000) return hide(moving); // after a failed request it tries again, but not at once
       shape = p; now = pose; if (p.src === src && (on || timer)) { if (on) size(); return; }
       hide(true); src = p.src; const mine = p.src; timer = setTimeout(async () => { // a short rest first, so passing through a view does not flash a picture
         const url = base + mine; if (el.getAttribute('src') !== url) { anim?.cancel(); el.style.opacity = 0; el.src = url; } size(); try { await el.decode(); } catch { if (src === mine) { el.removeAttribute('src'); bad.set(mine, performance.now()); timer = 0; setTimeout(() => { if (src === mine && !on) onChange(false); }, 8100); } return; }
-        if (src !== mine || !timer) return; timer = 0; on = true; going = false; at = { ...now }; fade(1, 420, 'cubic-bezier(.4,0,.2,1)'); onChange(true); }, 180);
+        if (src !== mine || !timer) return; timer = 0; on = true; going = false; at = now; fade(1, 420, 'cubic-bezier(.4,0,.2,1)'); onChange(true); }, 180);
     },
   };
 }

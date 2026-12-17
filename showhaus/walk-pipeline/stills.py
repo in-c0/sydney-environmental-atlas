@@ -143,10 +143,12 @@ def grade(cond, src, out, k=.8):  # the room must not change colour when the pic
     for f in sorted(os.listdir(src)):
         if not f.endswith('.png'): continue
         p = cv2.imread(f'{src}/{f}').astype('float32') / 255; c = cv2.imread(f'{cond}/{f}').astype('float32') / 255; h, w = c.shape[:2]; x, y = round(w * TRIM / 2), round(h * TRIM / 2); c = cv2.resize(c[y:h - y, x:w - x], (p.shape[1], p.shape[0]), interpolation=cv2.INTER_AREA)
-        P, C, g = lin(p), lin(c), cv2.cvtColor(p, cv2.COLOR_BGR2GRAY); d = np.log(C + .02) - np.log(P + .02); mg = blur(g); var = blur(g * g) - mg * mg + .01; low = []
-        for i in range(3):  # an edge-keeping blur, guided by the picture, so light does not leak round window frames
-            md = blur(d[..., i]); a = (blur(g * d[..., i]) - mg * md) / var; low.append(blur(a) * g + blur(md - a * mg))
-        q = np.clip(srgb(P * np.exp(np.clip(k * np.dstack(low), -.45, .45))), 0, 1); cv2.imwrite(f'{out}/{f}', np.round(q * 255).astype('uint8'))
+        P, C, g = lin(p), lin(c), cv2.cvtColor(p, cv2.COLOR_BGR2GRAY); d = np.log(C + .02) - np.log(P + .02); light = d.mean(2); mg = blur(g); md = blur(light); e = (blur(g * light) - mg * md) / (blur(g * g) - mg * mg + .01)
+        low = (blur(e) * g + blur(md - e * mg))[..., None]  # brightness: an edge-keeping blur, guided by the picture
+        # colour: only from surfaces that are near white or wood in the model, so a blue sky or green lawn does not tint the wall beside it
+        room = ((c[..., 0] < c[..., 2] + .03) & (c[..., 1] < c[..., 2] + .03) & (c.max(2) - c.min(2) < .35)).astype('float32'); wide = lambda a: cv2.GaussianBlur(a, (0, 0), 70); near = wide(room) + 1e-3; soft = cv2.GaussianBlur(cv2.erode(room, np.ones((3, 3))), (0, 0), 2)
+        low = low + np.dstack([wide((d[..., i] - light) * room) / near for i in range(3)]) * soft[..., None]
+        q = np.clip(srgb(P * np.exp(np.clip(k * low, -.45, .45))), 0, 1); cv2.imwrite(f'{out}/{f}', np.round(q * 255).astype('uint8'))
         print(f'{f[:-4]:26} colour distance to the model, median {np.median(np.linalg.norm(lab(p) - lab(c), axis=2)):.1f} -> {np.median(np.linalg.norm(lab(q) - lab(c), axis=2)):.1f}')
 
 def place(src, app, *passed):
