@@ -3,8 +3,7 @@
   render <cond dir> <out dir> <seed> <wide|tall|all> [view ...]   make pictures (run through the shared GPU queue)
   align  <cond dir> <raw dir> <seed> <out dir>                    move each onto the model's own edges, trim, report what is left
   detail <cond 3x dir> <out dir> <seed>                            make the small parts in DETAIL again, each from its own enlarged crop
-  join   <cond 3x dir> <aligned dir> <detail dir> <seed> <out>    lay those parts into the aligned pictures
-  grade  <cond dir> <aligned dir> <out dir>                        bring broad light and wall colour to the model's, keep the fine texture
+  join   <cond dir> <detail dir> <out> <aligned dir per seed, as 12=dir> ...   match each whole picture and each part to the model's light, then lay the parts named in PICK in
   place  <aligned dir> <app stills dir> <view> [view ...]        put the pictures a reviewer passed into the app; nothing else goes in
 """
 import json, math, os, subprocess, sys
@@ -37,16 +36,16 @@ CLOSE = ('Turn this 3D model view into a real photograph. Keep the exact outline
 OUT = 'Clear blue sky above the dark blue-grey fence, round leafy trees behind the fence, green lawn, no buildings. '
 BENCH = 'On grey timber decking one plain rectangular timber table with straight square black legs and two plain benches. '
 DETAIL = {
-    'buildtec-erina-0-wide': [((.60, .22, 1, .86), 'Oak dining table and white chairs with black legs on one continuous pale oak indoor floor, white cone pendant, black framed glass doors, outside a timber table on grey decking. ' + OUT)],
+    'buildtec-erina-0-wide': [((.60, .22, 1, .86), 'Oak dining table and white chairs with black legs on one continuous pale oak indoor floor, white cone pendant, black framed glass doors, outside a timber table on grey decking. ' + OUT), ((.66, .52, 1, 1), 'White dining chairs with thin black legs standing on one continuous indoor floor of warm pale oak boards, in soft sunlight; the rounded white arm of a linen sofa at left. Indoors only, no outdoor decking. ')],
     'buildtec-erina-1-wide': [((.49, .21, .90, .78), 'Wide glass sliding door of four clear panes in black aluminium frames, a dark steel post outside at left, a flat plain grey patio roof. ' + BENCH + OUT)],
     'buildtec-erina-2-wide': [((0, 0, .20, 1), 'At left a strip of a glass door in a black frame, outside a plain flat patio roof, grey decking. Right of the frame a solid plain white wall and white skirting on a pale oak floor. ' + OUT)],
     'buildtec-erina-3-wide': [((.05, .18, .36, .68), 'Black framed window of two panes in a pale grey wall, seen from outside. Inside a white kitchen: white bench with a black tap and a bowl, steel two-door fridge with black handles, plain cream door, black television, end of a cream sofa with a teal cushion, two white cone pendants. '),
         ((.47, .26, .68, .80), 'Sliding door of four clear panes with slim dark frames, all closed, seen from outside, pale oak floor, dining chairs and a window inside, a plain timber bench outside. '), ((.63, 0, 1, .55), 'Flat white patio roof, dark steel post. ' + OUT)],
     'buildtec-erina-4-wide': [((.17, .31, .49, .66), 'Wide glass sliding door of four clear panes in black frames, a dark straight steel post outside, oak dining table with a vase and white chairs in front, white cone pendant. ' + BENCH + OUT)],
-    'buildtec-avalon-0-wide': [((.75, .05, 1, .82), 'Wide glass sliding door: three dark aluminium frames stacked at left, then slim cream coloured uprights, black head rail, a flat plain patio roof outside, grey decking and the end of a timber bench. ' + OUT)],
+    'buildtec-avalon-0-wide': [((.75, .05, 1, .82), 'Wide glass sliding door: three dark aluminium frames stacked at left, then slim cream coloured uprights, black head rail, a flat plain patio roof outside, grey decking and the end of a timber bench. ' + OUT), ((.78, .58, 1, 1), 'Right end of a large white kitchen island: one plain white stone top with a thin edge and one flat plain white front panel that runs to the very end, warm grey shade on the front, the end of a timber bench outside at the top right. ')],
     'buildtec-avalon-1-wide': [((.40, .26, .60, .62), 'White corner of a room with one framed abstract picture in brown and ochre, a cream sofa, a vase with green leaves on an oak table, white cone pendant. No lamp on a stand. ')],
     'buildtec-avalon-2-wide': [((.46, .22, .72, .70), 'Small cream sofa for two with exactly one dark grey cushion on its right seat and none on its left, one framed abstract picture in brown and ochre above it on a white wall. '), ((.66, .52, 1, 1), 'Large cream linen sofa with one teal cushion at the far end and one rust orange cushion near the camera. ')],
-    'buildtec-avalon-3-wide': [((.38, .20, .72, .80), 'View into a bright room through a wide open glass door with slim cream uprights: white kitchen island with a steel sink and a black tap, steel two-door fridge, white cupboards, oak dining table, white chairs on thin black metal legs, white cone pendants, pale oak floor. '), ((.20, .22, .41, .64), 'White outside wall with two windows of three panes in dark frames; inside the right one a white cone pendant, a black television, an oak cabinet and the end of a cream sofa. ')],
+    'buildtec-avalon-3-wide': [((.38, .20, .72, .80), 'View into a bright room through a wide open glass door with slim cream uprights: white kitchen island with a steel sink and a black tap, steel two-door fridge, white cupboards, oak dining table, white chairs on thin black metal legs, white cone pendants, pale oak floor. '), ((.20, .22, .41, .64), 'White outside wall with two windows of three panes in dark frames; inside the right one a white cone pendant, a black television, an oak cabinet and the end of a cream sofa. '), ((.76, .02, 1, 1), 'Right side of a wide glass sliding door seen from a covered deck: three slim dark aluminium door frames standing side by side in front of the opening, a thick dark outer frame, then a plain pale grey outside wall in shade with a patch of sun at the bottom. Inside plain white walls and pale oak floor. ')],
     'buildtec-avalon-4-wide': [((.37, .20, .67, .74), 'White kitchen with plain white splashback, white island, four round oak stools on black legs, two white cone pendants, glass sliding door with slim cream uprights. ' + BENCH + OUT)]}
 SHAPE = {'wide': (1536, 864, 66.03), 'tall': (864, 1536, 84.15)}; TRIM = 0.035  # the capture sees 4 % more than the app's camera
 
@@ -111,45 +110,52 @@ def align(cond, raw, seed, out):
                 print(f'{v:26} edge match {c0:.2f} -> {cc:.2f}  moved {moved:.0f}px  left median {np.median(left) / W * 100:.2f}% p95 {np.percentile(left, 95) / W * 100:.2f}% of width ({len(left)} tiles)')
     json.dump(rows, open(f'{out}/rows.json', 'w'), indent=1)
 
-def join(cond, src, parts, seed, out):
-    import cv2, numpy as np, shutil
-    os.makedirs(out, exist_ok=True); shutil.copy(f'{src}/rows.json', f'{out}/rows.json')
-    for v, boxes in DETAIL.items():
-        if not os.path.exists(f'{src}/{v}.png'): continue
-        W, H, _ = SHAPE['wide']; pic = cv2.imread(f'{src}/{v}.png').astype('float32'); dx, dy = round(W * TRIM / 2), round(H * TRIM / 2); done = 0
-        for n, (box, _) in enumerate(boxes):
-            p = f'{parts}/{v}-{n}-s{seed}.png'
-            if not os.path.exists(p): continue
-            x0, y0, x1, y1 = crop_of(box, W, H); b = cv2.imread(p); a = cv2.imread(f'{parts}/{v}-{n}-model.png'); M = np.eye(3, dtype='float32')
-            try: cc, M = cv2.findTransformECC(edges(a, cv2, np), edges(b, cv2, np), M, cv2.MOTION_HOMOGRAPHY, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 300, 1e-6), None, 5)
-            except cv2.error: print(v, n, 'part could not be aligned'); continue
-            b = cv2.warpPerspective(b, M, (b.shape[1], b.shape[0]), flags=cv2.INTER_LANCZOS4 | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REPLICATE); w, h = x1 - x0, y1 - y0
-            b = cv2.resize(b, (w, h), interpolation=cv2.INTER_AREA).astype('float32'); full = cv2.copyMakeBorder(pic, dy, H - 2 * dy - pic.shape[0] + dy, dx, W - 2 * dx - pic.shape[1] + dx, cv2.BORDER_REPLICATE); old = full[y0:y1, x0:x1]
-            rim = max(6, round(min(w, h) * .05)); m = np.ones((h, w), 'float32'); ramp = lambda k: np.clip((np.arange(k) + .5) / rim, 0, 1)
-            if x0 > dx: m *= ramp(w)[None, :]
-            if x1 < W - dx: m *= ramp(w)[::-1][None, :]
-            if y0 > dy: m *= ramp(h)[:, None]
-            if y1 < H - dy: m *= ramp(h)[::-1][:, None]
-            ring = (m < .95) & (m > .02)  # same brightness and colour as the picture around it
-            gain = np.median(old[ring] + 4, 0) / np.median(b[ring] + 4, 0) if ring.any() else 1; b = np.clip(b * np.clip(gain, .8, 1.25), 0, 255)
-            full[y0:y1, x0:x1] = b * m[..., None] + old * (1 - m[..., None]); pic = full[dy:H - dy, dx:W - dx]; done += 1; print(v, n, f'edge match {cc:.2f}')
-        if done: cv2.imwrite(f'{out}/{v}.png', pic)
+# Chosen by eye, then checked by someone else: the seed of the whole room, then (part, its seed, box to use or None for all of it).
+PICK = {
+    'buildtec-erina-0-wide': (12, [(0, 22, (.72, .22, 1, .86))]), 'buildtec-erina-1-wide': (13, [(0, 22, (.515, .305, .655, .60))]), 'buildtec-erina-2-wide': (13, [(0, 21, (0, .42, .20, .95)), (0, 21, (.078, .28, .20, .50))]),
+    'buildtec-erina-3-wide': (13, [(0, 21, (.072, .205, .338, .655)), (1, 22, (.492, .29, .641, .75))]), 'buildtec-erina-4-wide': (12, [(0, 21, (.19, .33, .465, .60))]),
+    'buildtec-avalon-0-wide': (12, [(0, 22, None)]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .33, .466, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, None)]),
+    'buildtec-avalon-3-wide': (12, [(0, 22, None), (1, 21, (.225, .30, .36, .62))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63))]), 'buildtec-avalon-5-wide': (12, [])}
 
-def grade(cond, src, out, k=.8):  # the room must not change colour when the picture comes or goes
-    import cv2, numpy as np, shutil
-    os.makedirs(out, exist_ok=True); shutil.copy(f'{src}/rows.json', f'{out}/rows.json'); blur = lambda a: cv2.blur(a, (90, 90))
-    lin = lambda a: np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4).astype('float32'); srgb = lambda a: np.where(a <= .0031308, a * 12.92, 1.055 * np.clip(a, 1e-6, None) ** (1 / 2.4) - .055)
-    lab = lambda a: cv2.cvtColor(a.astype('float32'), cv2.COLOR_BGR2Lab)
-    for f in sorted(os.listdir(src)):
-        if not f.endswith('.png'): continue
-        p = cv2.imread(f'{src}/{f}').astype('float32') / 255; c = cv2.imread(f'{cond}/{f}').astype('float32') / 255; h, w = c.shape[:2]; x, y = round(w * TRIM / 2), round(h * TRIM / 2); c = cv2.resize(c[y:h - y, x:w - x], (p.shape[1], p.shape[0]), interpolation=cv2.INTER_AREA)
-        P, C, g = lin(p), lin(c), cv2.cvtColor(p, cv2.COLOR_BGR2GRAY); d = np.log(C + .02) - np.log(P + .02); light = d.mean(2); mg = blur(g); md = blur(light); e = (blur(g * light) - mg * md) / (blur(g * g) - mg * mg + .01)
-        low = (blur(e) * g + blur(md - e * mg))[..., None]  # brightness: an edge-keeping blur, guided by the picture
-        # colour: only from surfaces that are near white or wood in the model, so a blue sky or green lawn does not tint the wall beside it
-        room = ((c[..., 0] < c[..., 2] + .03) & (c[..., 1] < c[..., 2] + .03) & (c.max(2) - c.min(2) < .35)).astype('float32'); wide = lambda a: cv2.GaussianBlur(a, (0, 0), 70); near = wide(room) + 1e-3; soft = cv2.GaussianBlur(cv2.erode(room, np.ones((3, 3))), (0, 0), 2)
-        low = low + np.dstack([wide((d[..., i] - light) * room) / near for i in range(3)]) * soft[..., None]
-        q = np.clip(srgb(P * np.exp(np.clip(k * low, -.45, .45))), 0, 1); cv2.imwrite(f'{out}/{f}', np.round(q * 255).astype('uint8'))
-        print(f'{f[:-4]:26} colour distance to the model, median {np.median(np.linalg.norm(lab(p) - lab(c), axis=2)):.1f} -> {np.median(np.linalg.norm(lab(q) - lab(c), axis=2)):.1f}')
+def settle(a, b, cv2, np, T=420):  # b moved onto a, window by window, smoothly: what one flat move for the whole picture leaves over
+    H, W = a.shape[:2]; A, B = edges(a, cv2, np), edges(b, cv2, np); yy, xx = np.mgrid[0:H, 0:W].astype('float32'); sx = np.zeros((H, W), 'float32'); sy = sx.copy(); sw = sx + 1e-6; most = 0
+    for cy in np.linspace(T / 3, H - T / 3, 5):
+        for cx in np.linspace(T / 2, W - T / 2, 8):
+            x0, x1, y0, y1 = [int(v) for v in (max(0, cx - T / 2), min(W, cx + T / 2), max(0, cy - T / 3), min(H, cy + T / 3))]; p, q = A[y0:y1, x0:x1], B[y0:y1, x0:x1]; dx = dy = 0
+            if p.std() > .05 and q.std() > .05:
+                M = np.eye(2, 3, dtype='float32'); was = float(np.corrcoef(p.ravel(), q.ravel())[0, 1])
+                try:
+                    cc, M = cv2.findTransformECC(p, q, M, cv2.MOTION_TRANSLATION, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 200, 1e-5), None, 5)
+                    if cc > was + .01 and math.hypot(M[0, 2], M[1, 2]) < 32: dx, dy = M[0, 2], M[1, 2]
+                except cv2.error: pass
+            g = np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * 110 ** 2)); sx += g * dx; sy += g * dy; sw += g; most = max(most, math.hypot(dx, dy))
+    return cv2.remap(b, xx + sx / sw, yy + sy / sw, cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REPLICATE), most
+
+def join(cond, parts, out, *seeds):
+    import cv2, numpy as np
+    os.makedirs(out, exist_ok=True); dirs = dict(x.split('=') for x in seeds); rows = []; W, H, _ = SHAPE['wide']; dx, dy = round(W * TRIM / 2), round(H * TRIM / 2)
+    for v, (seed, use) in PICK.items():
+        src = dirs[str(seed)]; rows += [r for r in json.load(open(f'{src}/rows.json')) if r['v'] == v]; model = cv2.imread(f'{cond}/{v}.png'); pic = cv2.imread(f'{src}/{v}.png'); trim = model[dy:H - dy, dx:W - dx]; pic, most = settle(trim, pic, cv2, np); pic = match(pic, trim, cv2, np).astype('float32'); print(f'{v}: settled by up to {most:.0f} px')
+        for n, s2, part in use:
+            x0, y0, x1, y1 = crop_of(DETAIL[v][n][0], W, H); a = cv2.imread(f'{parts}/{v}-{n}-model.png'); b, most = settle(a, cv2.imread(f'{parts}/{v}-{n}-s{s2}.png'), cv2, np); w, h = x1 - x0, y1 - y0; b = match(b, a, cv2, np, a.shape[1] / w)
+            b = cv2.resize(b, (w, h), interpolation=cv2.INTER_AREA).astype('float32'); full = cv2.copyMakeBorder(pic, dy, dy, dx, dx, cv2.BORDER_REPLICATE); old = full[y0:y1, x0:x1]
+            if part: u = crop_of(part, W, H); l, t, r, d = [max(0, u[0] - x0), max(0, u[1] - y0), min(w, u[2] - x0), min(h, u[3] - y0)]
+            else: l, t, r, d = 0, 0, w, h
+            rim = max(6, round(min(r - l, d - t) * .05)); X, Y = np.arange(w) + .5, np.arange(h) + .5; up = lambda z: np.clip(z / rim, 0, 1).astype('float32')
+            m = (up(Y - t) if y0 + t > dy else up(Y - t + rim)) * (up(d - Y) if y0 + d < H - dy else 1); m = m[:, None] * ((up(X - l) if x0 + l > dx else up(X - l + rim)) * (up(r - X) if x0 + r < W - dx else 1))[None, :]
+            ring = (m < .95) & (m > .02); gain = np.median(old[ring] + 4, 0) / np.median(b[ring] + 4, 0) if ring.any() else 1; b = np.clip(b * np.clip(gain, .9, 1.1), 0, 255)  # same brightness and colour as the picture around it
+            full[y0:y1, x0:x1] = b * m[..., None] + old * (1 - m[..., None]); pic = full[dy:H - dy, dx:W - dx]; print(f'   part {n}: settled by up to {most:.0f} px')
+        cv2.imwrite(f'{out}/{v}.png', np.clip(pic, 0, 255).astype('uint8'))
+    json.dump(rows, open(f'{out}/rows.json', 'w'), indent=1)
+
+def match(p, c, cv2, np, z=1, k=.8):  # p takes the broad light and wall colour of c and keeps its own fine texture. z: how much p is enlarged
+    n = max(3, round(90 * z)); blur = lambda a: cv2.blur(a, (n, n)); lin = lambda a: np.where(a <= .04045, a / 12.92, ((a + .055) / 1.055) ** 2.4).astype('float32'); srgb = lambda a: np.where(a <= .0031308, a * 12.92, 1.055 * np.clip(a, 1e-6, None) ** (1 / 2.4) - .055)
+    p, c = p.astype('float32') / 255, c.astype('float32') / 255; P, C, g = lin(p), lin(c), cv2.cvtColor(p, cv2.COLOR_BGR2GRAY); d = np.log(C + .02) - np.log(P + .02); light = d.mean(2); mg = blur(g); md = blur(light); e = (blur(g * light) - mg * md) / (blur(g * g) - mg * mg + .01)
+    low = (blur(e) * g + blur(md - e * mg))[..., None]  # brightness: an edge-keeping blur, guided by the picture
+    # colour: only from surfaces that are near white or wood in the model, so a blue sky or green lawn does not tint the wall beside it
+    room = ((c[..., 0] < c[..., 2] + .03) & (c[..., 1] < c[..., 2] + .03)).astype('float32'); wide = lambda a: cv2.GaussianBlur(a, (0, 0), 70 * z); near = wide(room) + 1e-3; soft = cv2.GaussianBlur(cv2.erode(room, np.ones((3, 3))), (0, 0), 2)
+    low = low + np.dstack([wide((d[..., i] - light) * room) / near for i in range(3)]) * soft[..., None]
+    return np.round(np.clip(srgb(P * np.exp(np.clip(k * low, -.45, .45))), 0, 1) * 255).astype('uint8')
 
 def place(src, app, *passed):
     import cv2
@@ -163,4 +169,4 @@ def place(src, app, *passed):
             have[f'{slug}/{name}'] = {'view': r['view'], 'src': f'{slug}/{name}', 'aspect': r['aspect'], 'fov': r['fov']}
         json.dump({'how': 'Made on a computer of ours with the open image model FLUX.2 klein, from the stored 3D picture at this exact camera, then checked against it.', 'pictures': [have[k] for k in sorted(have)]}, open(f, 'w'), indent=1)
 
-if __name__ == '__main__': {'render': render, 'align': align, 'detail': detail, 'join': join, 'grade': grade, 'place': place}[sys.argv[1]](*sys.argv[2:])
+if __name__ == '__main__': {'render': render, 'align': align, 'detail': detail, 'join': join, 'place': place}[sys.argv[1]](*sys.argv[2:])
