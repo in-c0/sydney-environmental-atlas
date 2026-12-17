@@ -81,6 +81,13 @@ def detail(cond, out, seed, *only):
 def edges(im, cv2, np):
     g = cv2.GaussianBlur(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (0, 0), 2).astype('float32'); m = np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)); return cv2.GaussianBlur(np.minimum(m / 40, 1), (0, 0), 3)
 
+def pull(b, mx, my, cv2, np, m=160):  # draw b at (mx, my). Where that runs past the picture's edge, the last m px stretch to reach it: no streaks, no mirror image
+    for a, L in ((mx, b.shape[1] - 1), (my, b.shape[0] - 1)):
+        for lo in (True, False):
+            over = float(-a.min() if lo else a.max() - L)
+            if over > 0: t = np.clip(((m - a) if lo else (a - L + m)) / (m + over), 0, 1); a += (over if lo else -over) * t * t
+    return cv2.remap(b, mx, my, cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT_101)
+
 def align(cond, raw, seed, out):
     import cv2, numpy as np
     os.makedirs(out, exist_ok=True); rows = []
@@ -93,7 +100,7 @@ def align(cond, raw, seed, out):
                 c0 = float(np.corrcoef(A.ravel(), B.ravel())[0, 1])
                 try: cc, M = cv2.findTransformECC(A, B, M, cv2.MOTION_HOMOGRAPHY, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 300, 1e-6), None, 5)
                 except cv2.error: print(v, 'could not be aligned'); continue
-                w = cv2.warpPerspective(b, M, (W, H), flags=cv2.INTER_LANCZOS4 | cv2.WARP_INVERSE_MAP, borderMode=cv2.BORDER_REFLECT_101)
+                gy, gx = np.mgrid[0:H, 0:W].astype('float32'); g = cv2.perspectiveTransform(np.dstack([gx, gy]).reshape(-1, 1, 2), M).reshape(H, W, 2); w = pull(b, g[..., 0], g[..., 1], cv2, np)
                 q = np.float32([[[0, 0], [W, 0], [W, H], [0, H]]]).reshape(-1, 1, 2); moved = float(np.abs(cv2.perspectiveTransform(q, M) - q).max())
                 # what is left: local shift of 96 px tiles that hold clear edges
                 E = edges(w, cv2, np); left = []; T = 96; R = 32
@@ -112,10 +119,10 @@ def align(cond, raw, seed, out):
 
 # Chosen by eye, then checked by someone else: the seed of the whole room, then (part, its seed, box to use or None for all of it).
 PICK = {
-    'buildtec-erina-0-wide': (12, [(0, 22, (.72, .22, 1, .86))]), 'buildtec-erina-1-wide': (13, [(0, 22, (.515, .305, .655, .60))]), 'buildtec-erina-2-wide': (13, [(0, 21, (0, .42, .20, .95)), (0, 21, (.078, .28, .20, .50))]),
+    'buildtec-erina-0-wide': (12, [(0, 22, (.72, .22, 1, .72)), (1, 21, (.735, .665, 1, 1))]), 'buildtec-erina-1-wide': (13, [(0, 22, (.515, .305, .655, .60))]), 'buildtec-erina-2-wide': (13, [(0, 21, (0, .42, .20, .95)), (0, 21, (.078, .28, .20, .50))]),
     'buildtec-erina-3-wide': (13, [(0, 21, (.072, .205, .338, .655)), (1, 22, (.492, .29, .641, .75))]), 'buildtec-erina-4-wide': (12, [(0, 21, (.19, .33, .465, .60))]),
-    'buildtec-avalon-0-wide': (12, [(0, 22, None)]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .33, .466, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, None)]),
-    'buildtec-avalon-3-wide': (12, [(0, 22, None), (1, 21, (.225, .30, .36, .62))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63)), (0, 22, (.495, .215, .53, .42))]), 'buildtec-avalon-5-wide': (12, [])}
+    'buildtec-avalon-0-wide': (12, [(0, 22, None)]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .262, .464, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, None)]),
+    'buildtec-avalon-3-wide': (12, [(0, 22, None), (1, 21, (.225, .30, .36, .62))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63)), (0, 22, (.495, .215, .53, .42), 'clone')]), 'buildtec-avalon-5-wide': (12, [])}
 
 def settle(a, b, cv2, np, T=420):  # b moved onto a, window by window, smoothly: what one flat move for the whole picture leaves over
     H, W = a.shape[:2]; A, B = edges(a, cv2, np), edges(b, cv2, np); yy, xx = np.mgrid[0:H, 0:W].astype('float32'); sx = np.zeros((H, W), 'float32'); sy = sx.copy(); sw = sx + 1e-6; most = 0
@@ -129,14 +136,14 @@ def settle(a, b, cv2, np, T=420):  # b moved onto a, window by window, smoothly:
                     if cc > was + .01 and math.hypot(M[0, 2], M[1, 2]) < 32: dx, dy = M[0, 2], M[1, 2]
                 except cv2.error: pass
             g = np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * 110 ** 2)); sx += g * dx; sy += g * dy; sw += g; most = max(most, math.hypot(dx, dy))
-    return cv2.remap(b, xx + sx / sw, yy + sy / sw, cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT_101), most
+    return pull(b, xx + sx / sw, yy + sy / sw, cv2, np), most
 
 def join(cond, parts, out, *seeds):
     import cv2, numpy as np
     os.makedirs(out, exist_ok=True); dirs = dict(x.split('=') for x in seeds); rows = []; W, H, _ = SHAPE['wide']; dx, dy = round(W * TRIM / 2), round(H * TRIM / 2)
     for v, (seed, use) in PICK.items():
         src = dirs[str(seed)]; rows += [r for r in json.load(open(f'{src}/rows.json')) if r['v'] == v]; model = cv2.imread(f'{cond}/{v}.png'); pic, most = settle(model, cv2.imread(f'{src}/full/{v}.png'), cv2, np); pic = match(pic, model, cv2, np).astype('float32')[dy:H - dy, dx:W - dx]; print(f'{v}: settled by up to {most:.0f} px')
-        for n, s2, part in use:
+        for n, s2, part, *how in use:
             x0, y0, x1, y1 = crop_of(DETAIL[v][n][0], W, H); a = cv2.imread(f'{parts}/{v}-{n}-model.png'); b, most = settle(a, cv2.imread(f'{parts}/{v}-{n}-s{s2}.png'), cv2, np); w, h = x1 - x0, y1 - y0; b = match(b, a, cv2, np, a.shape[1] / w)
             b = cv2.resize(b, (w, h), interpolation=cv2.INTER_AREA).astype('float32'); full = cv2.copyMakeBorder(pic, dy, dy, dx, dx, cv2.BORDER_REFLECT_101); old = full[y0:y1, x0:x1]
             if part: u = crop_of(part, W, H); l, t, r, d = [max(0, u[0] - x0), max(0, u[1] - y0), min(w, u[2] - x0), min(h, u[3] - y0)]
@@ -145,6 +152,7 @@ def join(cond, parts, out, *seeds):
             m = (up(Y - t) if y0 + t > dy else up(Y - t + rim)) * (up(d - Y) if y0 + d < H - dy else 1); m = m[:, None] * ((up(X - l) if x0 + l > dx else up(X - l + rim)) * (up(r - X) if x0 + r < W - dx else 1))[None, :]
             ring = ((m < .95) & (m > .02)).astype('float32'); sig = max(12, min(r - l, d - t) / 4); soft = lambda a: cv2.GaussianBlur(a, (0, 0), sig)  # the difference at the rim is carried softly inwards, so no step shows
             diff = np.clip(cv2.GaussianBlur(old, (0, 0), 4) - cv2.GaussianBlur(b, (0, 0), 4), -36, 36); b = np.clip(b + np.dstack([soft(diff[..., i] * ring) for i in range(3)]) / (soft(ring) + 1e-3)[..., None], 0, 255)
+            if how: M8 = np.zeros((h, w), 'uint8'); M8[t:d, l:r] = 255; u8 = lambda a: np.clip(a, 0, 255).astype('uint8'); b = cv2.seamlessClone(u8(b), u8(old), M8, ((l + r) // 2, (t + d) // 2), cv2.NORMAL_CLONE).astype('float32'); m[:] = 1  # only the drawing of the part, in the colours around it
             full[y0:y1, x0:x1] = b * m[..., None] + old * (1 - m[..., None]); pic = full[dy:H - dy, dx:W - dx]; print(f'   part {n}: settled by up to {most:.0f} px')
         cv2.imwrite(f'{out}/{v}.png', np.clip(pic, 0, 255).astype('uint8'))
     json.dump(rows, open(f'{out}/rows.json', 'w'), indent=1)
