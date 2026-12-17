@@ -188,10 +188,14 @@ def cord(pic, model, box, cv2, np):  # one straight thin cord, where the model h
     soft = cv2.GaussianBlur(p, (0, 0), 2); p[y0:stop, x0:x1] = soft[y0:stop, x0 - 3:x0 - 2] * (1 - t) + soft[y0:stop, x1 + 2:x1 + 3] * t
     top = rows[ok][0]; xx = np.arange(x0, x1)[None, :]; a = np.clip(1.5 - np.abs(xx - np.polyval(k, rows)[:, None]), 0, 1) * (rows[:, None] >= top); p[y0:y1, x0:x1] = p[y0:y1, x0:x1] * (1 - a[..., None]) + np.float32([44, 46, 50]) * a[..., None]; return p
 
+for _v in [f'buildtec-erina-{i}' for i in range(5)] + [f'buildtec-avalon-{i}' for i in range(6)]: PICK[_v + '-tall'] = (13, [])  # upright, for phones
+
 def join(cond, parts, out, *seeds):
     import cv2, numpy as np
-    os.makedirs(out, exist_ok=True); dirs = dict(x.split('=') for x in seeds); rows = []; W, H, _ = SHAPE['wide']; dx, dy = round(W * TRIM / 2), round(H * TRIM / 2)
+    os.makedirs(out, exist_ok=True); dirs = dict(x.split('=') for x in seeds); rows = []
     for v, (seed, use) in PICK.items():
+        if str(seed) not in dirs or not os.path.exists(f'{dirs[str(seed)]}/full/{v}.png'): continue
+        W, H, _ = SHAPE[v.rsplit('-', 1)[1]]; dx, dy = round(W * TRIM / 2), round(H * TRIM / 2)
         src = dirs[str(seed)]; rows += [r for r in json.load(open(f'{src}/rows.json')) if r['v'] == v]; model = cv2.imread(f'{cond}/{v}.png'); pic, most = settle(model, cv2.imread(f'{src}/full/{v}.png'), cv2, np, to=TOWARDS.get(v)); pic = match(pic, model, cv2, np).astype('float32')[dy:H - dy, dx:W - dx]; print(f'{v}: settled by up to {most:.0f} px')
         if v in NUDGE:
             mid, half, px = NUDGE[v]; h, w = pic.shape[:2]; yy, xx = np.mgrid[0:h, 0:w].astype('float32'); pic = cv2.remap(pic, xx, yy - px * np.clip(1.6 * np.cos(np.clip((yy / h - mid) / half, -1, 1) * np.pi / 2), 0, 1), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT_101)
@@ -251,11 +255,11 @@ def place(src, app, *passed):
 
 SHADES = {'buildtec-erina-4-wide': [((.5735, .3885), (.5868, .3885), (.5878, .396), (.5878, .4215), (.5695, .4215), (.5725, .392))]}  # half hidden, so named by hand
 
-def lamps(cond, app):
+def lamps(cond, app, kind='wide'):
     """The lamps are lit in the 3D home but came out dull, and faded into the wall. Lights up the shades only, where the model has them. Run once on fresh pictures."""
     import cv2, numpy as np, glob
     from PIL import Image
-    for f in sorted(glob.glob(f'{app}/*/*-wide.jpg')):
+    for f in sorted(glob.glob(f'{app}/*/*-{kind}.jpg')):
         slug, name = f[:-4].split('/')[-2:]; src = Image.open(f); p = np.asarray(src.convert('RGB')) / 255.; H, W, _ = p.shape
         m = cv2.imread(f'{cond}/{slug}-{name}.png'); h, w, _ = m.shape; x, y = round(w * .0175), round(h * .0175); m = cv2.resize(m[y:h - y, x:w - x], (W, H), interpolation=cv2.INTER_AREA)
         soft = cv2.GaussianBlur(p.astype('float32'), (0, 0), 1); edge = np.sqrt(sum(cv2.Sobel(soft, cv2.CV_32F, *o, ksize=3) ** 2 for o in ((1, 0), (0, 1))).max(2)) / 8
@@ -284,13 +288,13 @@ def lamps(cond, app):
         if not got: print(slug, name, 'no lamp'); continue
         lit = 1 - (1 - p) * (1 - glow[..., None] * np.array([.86, .80, .66])); Image.fromarray((lit * 255).round().astype('uint8')).save(f, qtables=src.quantization, subsampling=2, optimize=True, progressive=True); print(slug, name, 'lamps', got)
 
-def balance(cond, app):
+def balance(cond, app, kind='wide'):
     """White balance only: one gain per colour channel, so the white walls of each picture have the tint they have in the 3D home. Running it again changes nothing."""
     import cv2, numpy as np, glob
     from PIL import Image
     lin = lambda q: np.where(q <= .04045, q / 12.92, ((q + .055) / 1.055) ** 2.4); back = lambda q: np.where(q <= .0031308, q * 12.92, 1.055 * np.clip(q, 0, None) ** (1 / 2.4) - .055)
     lab = lambda q: cv2.cvtColor(q.astype('float32'), cv2.COLOR_RGB2LAB)
-    for f in sorted(glob.glob(f'{app}/*/*-wide.jpg')):
+    for f in sorted(glob.glob(f'{app}/*/*-{kind}.jpg')):
         slug, name = f[:-4].split('/')[-2:]; src = Image.open(f); p = np.asarray(src.convert('RGB')) / 255.; H, W, _ = p.shape
         m = cv2.imread(f'{cond}/{slug}-{name}.png')[..., ::-1]; h, w, _ = m.shape; x, y = round(w * .0175), round(h * .0175); m = cv2.resize(m[y:h - y, x:w - x], (W, H), interpolation=cv2.INTER_AREA) / 255.
         P, M = lab(p), lab(m); white = (abs(M[..., 1]) < 6) & (M[..., 2] > -2) & (M[..., 2] < 16) & (M[..., 0] > 62) & (M[..., 0] < 97) & (P[..., 0] < 98)
