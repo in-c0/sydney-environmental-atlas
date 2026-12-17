@@ -8,6 +8,12 @@
    "fov": 64.193
   },
   {
+   "view": "Family",
+   "src": "buildtec-avalon/2-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
    "view": "From the hall",
    "src": "buildtec-avalon/4-wide.jpg",
    "aspect": 1.77698,

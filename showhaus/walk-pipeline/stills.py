@@ -139,10 +139,10 @@ def align(cond, raw, seed, out):
 # Chosen by eye, then checked by someone else: the seed of the whole room, then (part, its seed, box to use or None for all of it).
 SCREENS = {'buildtec-avalon-2-wide': [(.19, .28, .40, .64)], 'buildtec-avalon-5-wide': [(.54, .35, .71, .57)]}
 PICK = {
-    'buildtec-erina-0-wide': (12, [(0, 22, (.72, .22, 1, .72)), (1, 21, (.735, .665, 1, 1))]), 'buildtec-erina-1-wide': (13, [(0, 22, (.515, .305, .655, .60))]), 'buildtec-erina-2-wide': (13, [(0, 21, (0, .42, .20, .95)), (0, 21, (.078, .28, .20, .50))]),
+    'buildtec-erina-0-wide': (12, [(0, 22, (.72, .22, 1, .72)), (1, 21, (.735, .665, 1, 1))]), 'buildtec-erina-1-wide': (13, [(0, 23, (.505, .215, .895, .77))]), 'buildtec-erina-2-wide': (13, [(0, 21, (0, .42, .20, .95)), (0, 21, (.078, .28, .20, .50))]),
     'buildtec-erina-3-wide': (13, [(0, 21, (.072, .205, .338, .655)), (1, 22, (.492, .29, .641, .75))]), 'buildtec-erina-4-wide': (12, [(0, 21, (.19, .33, .465, .60))]),
-    'buildtec-avalon-0-wide': (12, [(0, 22, None)]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .262, .464, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, (.48, .24, .69, .61))]),
-    'buildtec-avalon-3-wide': (12, [(0, 22, None), (1, 21, (.225, .30, .36, .62))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63)), (0, 22, (.495, .215, .53, .42), 'clone')]), 'buildtec-avalon-5-wide': (12, [])}
+    'buildtec-avalon-0-wide': (12, [(0, 22, (.74, .04, 1, .70)), (1, 22, (.90, .80, 1, 1))]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .262, .464, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, (.48, .24, .69, .61))]),
+    'buildtec-avalon-3-wide': (12, [(0, 22, None), (0, 21, (.575, .365, .645, .475)), (1, 21, (.225, .30, .36, .62)), (2, 21, (.80, .04, 1, 1))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63)), (0, 22, (.495, .215, .53, .42), 'clone')]), 'buildtec-avalon-5-wide': (12, [])}
 
 def settle(a, b, cv2, np, T=420, to=None):  # b moved onto a, window by window, smoothly: what one flat move for the whole picture leaves over
     H, W = a.shape[:2]; A, B = edges(a, cv2, np), edges(b, cv2, np); yy, xx = np.mgrid[0:H, 0:W].astype('float32'); sx = np.zeros((H, W), 'float32'); sy = sx.copy(); sw = sx + 1e-6; most = 0
