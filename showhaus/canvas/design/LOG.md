@@ -1,7 +1,7 @@
 # Design log
-Stage: 7 (awaiting owner review)
+Stage: shell values approved by the owner (stage 7 done for 68a9a98). Still pictures: stage 3, waiting for the first render, then stage 4 review
 Direction: Littoral (chosen 2026-12-17 in a ChatGPT temporary chat, after one pushback on a cream, bronze and serif first answer)
-Approval: the high-level contract is the owner's (issue #116). DESIGN.md values are PROPOSED; the owner has not approved them.
+Approval: the high-level contract is the owner's (issue #116). The owner approved the DESIGN.md values as merged in 68a9a98 on 2026-12-18.
 USH policy revision: 6d19eb9305d9
 
 ## Components
@@ -14,8 +14,10 @@ USH policy revision: 6d19eb9305d9
 | home scene for a premium film | - | 3 | FAIL | low-detail model, not part of the shell |
 
 ## Open questions (ASK OWNER)
-- Approve or change the Littoral values in DESIGN.md.
+- None for the shell.
 
 ## Session history
 - 2026-12-17 Brief, concept, concept art, DESIGN.md, frozen acceptance criteria, first running build, browser gate.
 - 2026-12-17 Review rounds 1 to 7, all blockers and majors fixed, 80 browser checks. Evidence in ../EVIDENCE.md.
+- 2026-12-18 Owner's answers, given in the session that built the shell and read there in the original: "1. Ok / 2. Ok / 3. No". The questions: (1) keep the public page or revert PR 117, (2) approve the proposed values, (3) delete the ChatGPT chat "Spatial Canvas UI Concept". Taken as: the page stays (the answer to an either/or question, so this is a reading, and the owner was told it), the values are approved, the chat stays. The source terms of the mode D listings are still unverified.
+- 2026-12-18 Owner: "Why arent they neural rendered already?" Still-picture layer built against ../ACCEPTANCE-PHOTO.md; no picture made or reviewed yet.
