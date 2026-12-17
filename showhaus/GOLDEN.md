@@ -50,3 +50,15 @@ tools support the three experiences; they are not entry points.
 
 ## Open
 - Which home: not chosen yet (asked 2026-12-02).
+
+## Owner scope update — 2026-12-17 (supersedes the earlier reel-only freeze)
+
+Owner's latest instruction (verbatim):
+> 아 뭐 이정도면 잘뽑힌거니까 이제 됬어 그건
+> 명시적으로 변경해줘
+
+Decision: the owner considers the current reel sufficiently developed for the present purpose and explicitly lifts the restriction that blocks all other SHOWHAUS work until the first reel payment or sample acceptance. Resume work on the complete SHOWHAUS product and its five landing experiences A–E, including the real interactive UI, expanded demonstrations, shared spatial property experience, and landing-page integration. The reel remains reusable work, not a prerequisite blocking A/B/D/E.
+
+The 2026-12-02 Golden Property Experience quality and truth standards remain the product direction: Discover, Studio, Showcase; one real property end-to-end, measured spatial accuracy, honest photoreal versus interactive modes, genuine furniture/product assets, and a usable agent listing. The five A–E panels are entry points to these experiences, not five disconnected mockups. The existing engine contracts are still PROPOSED until separately approved.
+
+This change lifts the *scope freeze only*. It does not certify the reel as independently verified, approve publication or payments, waive reference/quality checks, permit invented capabilities, or authorize outbound outreach. Implementations and tests may proceed; external side effects retain their applicable authorisation rules. The earlier reel-first launch bar remains relevant to any future reel-specific public commercial claim, but no longer controls the sequencing of all SHOWHAUS development.
