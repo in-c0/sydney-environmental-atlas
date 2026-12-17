@@ -138,7 +138,7 @@ blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--text-2)
 }
 
 /* a desktop window zoomed to 200%: no room for the label beside the mode and Play */
-@media (max-height: 479px) and (max-width: 760px) { #app #toast { top: calc(68px + var(--t)); bottom: auto; left: calc(184px + var(--l)); right: calc(16px + var(--r)); translate: none; margin: 0 0 0 auto; width: fit-content; max-width: none; padding: 1px 10px; line-height: 1.125rem; } [data-panel=right] .maplibregl-ctrl-bottom-right { bottom: calc(72px + var(--b)) !important; } #top { flex-direction: column; align-items: flex-start; gap: 4px; } .rail { top: calc(112px + var(--t)); } #panel { top: calc(112px + var(--t)); max-height: calc(100dvh - 124px - var(--t) - var(--b)); } }
+@media (max-height: 479px) and (max-width: 760px) { #app #toast { top: calc(68px + var(--t)); bottom: auto; left: calc(184px + var(--l)); right: calc(16px + var(--r)); translate: none; margin: 0 0 0 auto; width: fit-content; max-width: none; padding: 1px 10px; line-height: 1.125rem; } [data-panel=right] .maplibregl-ctrl-bottom-right { bottom: calc(68px + var(--b)) !important; } #top { flex-direction: column; align-items: flex-start; gap: 4px; } .rail { top: calc(112px + var(--t)); } #panel { top: calc(112px + var(--t)); max-height: calc(100dvh - 124px - var(--t) - var(--b)); } }
 
 #app[data-boot] > :not(#cover, #world) { visibility: hidden; }
 .maplibregl-ctrl-attrib.maplibregl-compact { background: var(--glass) !important; color: var(--text) !important; } .maplibregl-ctrl-attrib a { color: var(--text) !important; } /* the credits button is drawn small but takes a 44 px touch */
@@ -149,3 +149,5 @@ blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--text-2)
 .maplibregl-ctrl-attrib.maplibregl-compact-show { padding: 0 48px 0 12px !important; } .maplibregl-ctrl-attrib a { text-decoration: underline !important; text-underline-offset: 2px; display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 @media (prefers-contrast: more) { .maplibregl-ctrl-attrib.maplibregl-compact { border: 1px solid var(--line); } }
 @media (forced-colors: active) and (prefers-color-scheme: light) { .maplibregl-ctrl-attrib-button { filter: none; } }
+/* this group only places the 3D button and compass, so it never takes a tap itself */
+#orient { pointer-events: none; } #orient > * { pointer-events: auto; }
