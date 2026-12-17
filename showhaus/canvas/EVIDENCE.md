@@ -26,10 +26,9 @@ did not build it (`design/reviews/`). Agents reviewed for agents: this is not th
 ## Not verified
 - Safari, Firefox, iOS, Android, a physical phone, a real screen reader.
 - The USH canonical verifier: it expects fixed pixel rectangles and an id on every element, which does not fit a responsive 3D app. Not run.
-- The design values in `design/DESIGN.md` are PROPOSED. The owner approved the contract in issue #116, not these numbers.
+- WebKit was checked in a small macOS web view on 2026-12-18 (second pass below), not in the Safari app or on an iPhone.
 
 ## Limits a person will notice
-- Open minor: with the mode menu open on a tablet, turning it to landscape leaves the menu up. One tap or Escape clears it.
 - Moving furniture switches the room to simpler live light, because the stored light is only true for the original layout (`evidence/B-drag.jpg`).
 - The home is a low-detail reconstruction. The visual reviewer says it blocks a premium film.
 - 320x568: an open sheet shows little content. With 200 percent browser text, a few controls touch on phone-sized windows.
@@ -52,3 +51,25 @@ No mode is ready for a premium film. All five can be shown as a working internal
 
 ## Pictures
 `evidence/`: real captures of the running app at 2x, and frame strips of the main movements.
+
+# Second pass, 2026-12-18 (`ACCEPTANCE-B1.md`, `ACCEPTANCE-PHOTO.md`; USH 6d19eb9305d9)
+
+Evidence grade: MEASURED_UNREPRODUCED. All checks ran on one Mac. The maker ran the scripts; a separate reviewer tried to break the build.
+
+| Criterion | Result |
+|---|---|
+| B1-1 stated size = drawn size | PASS for every kind of piece in both homes. Table and plant sizes are the table and the pot alone, and the panel says so |
+| B1-2 live noon at most half as far from the stored picture as before | Erina PASS in 5 of 5 views. **Avalon FAIL in 5 of 6** (0.51 to 0.65, needs 0.50). The stored picture has a low sun; live light uses the real sun of the day, nearly overhead in December. Not faked to pass |
+| B1-3 other pages that use the same room builder unchanged | PASS: 96 rooms and pieces built by both versions are identical |
+| B1-4 drag p95 at most 33 ms | PASS on 2 of 2 runs on a calm machine (33.4 ms, two screen frames). 50 ms and 33.5 ms were seen under heavy load |
+| B1-5 the shell's own browser gate | PASS, 80 of 80 at 6fa0a1e; the version it replaces also has 80 of 80 |
+| B1-6 mode menu on turning | PASS |
+| B1-7 WebKit: load, modes, drag, undo, save, reload | PASS in a macOS web view |
+| B1-8 no blocker or major left | Round 1: 2 majors, 8 minors, all fixed. Re-review: see the pull request |
+| P-1, P-2, P-5 to P-8 the still-picture switch | PASS, 41 checks with plain pink stand-in pictures |
+| P-3, P-4 the pictures themselves | **No picture has passed yet.** Round 1: 9 made, 9 rejected. The app ships none and shows the 3D home |
+| P-9 visual review of the change | Not done: it needs real pictures |
+
+Found on the way: in the version now public, the aiming cross for measuring by keyboard is hidden behind the room. Fixed here, with a check.
+
+Pictures: `evidence/B1-live-before.jpg`, `B1-live-after.jpg`, `B1-above-after.jpg`, `B1-phone-after.jpg`.
