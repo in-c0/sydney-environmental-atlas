@@ -199,6 +199,8 @@ def cord(pic, model, box, cv2, np):  # one straight thin cord, where the model h
     soft = cv2.GaussianBlur(p, (0, 0), 2); p[y0:stop, x0:x1] = soft[y0:stop, x0 - 3:x0 - 2] * (1 - t) + soft[y0:stop, x1 + 2:x1 + 3] * t
     top = rows[ok][0]; xx = np.arange(x0, x1)[None, :]; a = np.clip(1.5 - np.abs(xx - np.polyval(k, rows)[:, None]), 0, 1) * (rows[:, None] >= top); p[y0:y1, x0:x1] = p[y0:y1, x0:x1] * (1 - a[..., None]) + np.float32([44, 46, 50]) * a[..., None]; return p
 
+for _v, _more in {'buildtec-erina-0-wide': [(4, 32, None)], 'buildtec-erina-1-wide': [(1, 32, None)], 'buildtec-erina-2-wide': [(1, 31, None)],  # visual review 4: cloth, white kitchens, trees
+        'buildtec-avalon-0-wide': [(2, 31, None), (3, 31, None)], 'buildtec-avalon-2-wide': [(2, 32, None), (3, 31, None)]}.items(): PICK[_v][1].extend(_more)
 for _v in [f'buildtec-erina-{i}' for i in range(5)] + [f'buildtec-avalon-{i}' for i in range(6)]: PICK[_v + '-tall'] = (13, [])  # upright, for phones
 
 def join(cond, parts, out, *seeds):
