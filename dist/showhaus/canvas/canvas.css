@@ -145,3 +145,5 @@ blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--text-2)
 .maplibregl-ctrl-attrib.maplibregl-compact { min-height: 44px; padding: 12px 48px 12px 12px !important; border-radius: var(--r-rail) !important; box-sizing: border-box; min-width: 44px; } .maplibregl-ctrl-attrib.maplibregl-compact:not(.maplibregl-compact-show) { padding: 0 !important; width: 44px; } .maplibregl-ctrl-attrib-button { filter: invert(1); background-color: transparent !important; background-position: center; background-repeat: no-repeat !important; width: 44px !important; height: 44px !important; }
 /* this button is drawn inverted, so black here is the white ring used everywhere else */
 .maplibregl-ctrl-attrib-button:focus { box-shadow: none !important; } .maplibregl-ctrl-attrib-button:focus-visible { outline: 2px solid #000 !important; outline-offset: -3px; border-radius: var(--r-ctl); }
+/* each credit is a full target too */
+.maplibregl-ctrl-attrib.maplibregl-compact-show { padding: 0 48px 0 12px !important; } .maplibregl-ctrl-attrib a { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }

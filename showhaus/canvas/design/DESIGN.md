@@ -16,6 +16,9 @@ PROPOSED, not owner-approved: every value below. Agents chose them under "minimi
 | hairline | `rgba(255,255,255,.18)` | |
 | text / secondary | `#F5F7F4` / `#C3CDC6` | concept said `#B9C4BD` at .90 glass; lifted because glass is .82 |
 | selection | `#A9D5BA` eucalyptus | never the only cue: tile, 2×20 edge and filled icon too |
+| selected mode | `#F5F7F4` surface with `#101412` text | the one light surface in the shell |
+| inactive rail icon | 80 percent | the active tool leads |
+| selected piece | 1.5 px outline on a 4 px dark casing at rest; full box at 2.75 px while moving | outer contour of the piece's box |
 | focus | 2px `#FFFFFF` ring with a 2px `#101412` outer ring | visible on cream and on black |
 | measured / reconstructed / imagined | `#B4DFC5` solid square / `#D0D8DE` outlined / `#E4D8B8` dashed | always with the word |
 | radius | rail 10, panel 12, control 7 | |
@@ -27,25 +30,28 @@ PROPOSED, not owner-approved: every value below. Agents chose them under "minimi
 | Move | Duration | Easing | Why |
 |---|---|---|---|
 | press | 80 ms | `.2,.8,.4,1` | acknowledges at once |
-| rail swap | 140 ms | `.3,0,.2,1` | contents change, the anchor does not |
+| rail swap | 90 ms | linear; new 10 to 70, old 30 to 90 | never blank; top edge fixed, bottom edge follows |
 | panel in | 240 ms | `.16,1,.3,1` | arrives and settles |
-| panel out | 160 ms | `.4,0,1,1` | clears the work first |
-| camera | 560 ms | `.45,.05,.25,1` | long enough to keep your bearings |
-| mode change | 200 ms | `.22,.8,.36,1` | the world crossfades, the controls stay |
+| panel out | 160 ms | `.3,0,.7,1` | content gone by 100 ms |
+| camera | 400 to 900 ms by distance; 800 ms to and from above | `.45,.05,.25,1` | long enough to keep your bearings |
+| ceiling, light model | 200 ms | fade | the view from above keeps the stored light |
+| home to city | 200 ms | through a plain smoked surface, swap at 97 ms | no double exposure; the controls stay |
 
 Reduced motion: every duration is 0 and the camera cuts.
 
 ## Layout
-| | ≥ 1000 wide | 700–999 | phone portrait | phone landscape (height < 480) |
+| | ≥ 64em wide | 700–999 | phone portrait | phone landscape (height < 480) |
 |---|---|---|---|---|
 | mode switch | five names, L16 T16 | menu, L16 T16 | menu, bottom centre, B16 | menu, L16 T16 |
 | evidence label | L16 T72 | L16 T72 | L16 T72 | beside the mode switch |
-| rails | vertically centred | vertically centred | upper middle, above the sheet | vertically centred |
+| rails | top edge fixed near the middle | same | upper middle, above the sheet | same |
 | panel | beside the rail that opened it | same | bottom sheet | beside the rail |
 | gizmo | 88, L16 B16 | 88 | 48 | 48 |
 
 Deviation from the concept: on phones it put the rails at B160, where a sheet would cover them. They sit higher so both rails
 stay visible and usable while a sheet is open.
+
+Text sizes are in rem, so the browser's text size is respected. The five names become a menu in em for the same reason.
 
 ## Do
 - Put the evidence word next to the number it describes.

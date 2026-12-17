@@ -48,7 +48,7 @@ function syncMap() {
 function cover() {
   const again = fn => h('button', { type: 'button', class: 'btn pri', onclick: fn }, 'Try again'); let c = null;
   if (isMap()) c = cityState === 'loading' ? { title: 'Loading the map' } : cityState === 'error' ? { title: 'The map did not load', text: navigator.onLine ? 'The map service did not answer. The home still works.' : 'You are offline. The home still works.', actions: [again(openCity), h('button', { type: 'button', class: 'btn', onclick: () => act.mode('explore') }, 'Back to the home')] } : null;
-  else c = homeState === 'loading' ? { title: 'Loading the home', progress } : homeState === 'nogl' ? { title: 'This browser cannot draw 3D', text: 'Turn on hardware acceleration, or open this page in another browser. Discover and Neighbourhood need 3D as well.', actions: [again(() => location.reload())] } : homeState === 'error' ? { title: 'The home did not load', text: navigator.onLine ? homeError : 'You are offline.', actions: [again(() => openHome(wantSlug)), home && store && wantSlug !== S().sceneId && h('button', { type: 'button', class: 'btn', onclick: act.stayHome }, 'Back to the last home')].filter(Boolean) } : null;
+  else c = homeState === 'loading' ? { title: 'Loading the home', progress } : homeState === 'nogl' ? { title: 'This browser cannot draw 3D', text: 'Turn on hardware acceleration, or open this page in another browser. Discover and Neighbourhood need 3D as well.', actions: [again(() => location.reload())] } : homeState === 'error' ? { title: 'The home did not load', text: navigator.onLine ? homeError : 'You are offline.', actions: [again(() => openHome(wantSlug, wantLink).then(() => enterWorld())), home && store && wantSlug !== S().sceneId && h('button', { type: 'button', class: 'btn', onclick: act.stayHome }, 'Back to the last home')].filter(Boolean) } : null;
   shell.cover(c);
 }
 const NS = 'http://www.w3.org/2000/svg';
@@ -74,9 +74,9 @@ function drawMarks() {
 let keyed = false; addEventListener('keydown', () => { keyed = true; }, true); addEventListener('pointerdown', () => { keyed = false; }, true); addEventListener('focusin', () => drawMarks());
 
 // ---------------------------------------------------------------- the two worlds
-let wantSlug, turn = 0;
+let wantSlug, wantLink = null, turn = 0, drawn = false, lost = false;
 async function openHome(slug, fromLink) {
-  const mine = ++turn, was = homeState, stay = store && S().sceneId === slug; wantSlug = slug; homeState = 'loading'; progress = 0; if (store) cover(); else shellless('Loading the home');
+  const mine = ++turn, was = homeState, stay = store && S().sceneId === slug; wantSlug = slug; wantLink = fromLink || null; homeState = 'loading'; progress = 0; if (store) cover(); else shellless('Loading the home');
   let plan; try { plan = await fetch(`../arrange/plans/${slug}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }); plan.slug ||= slug; } catch { if (mine === turn) { homeState = 'error'; homeError = 'The floor plan did not arrive.'; if (store) cover(); else shellless('The home did not load', navigator.onLine ? 'The floor plan did not arrive.' : 'You are offline.', () => openHome(slug, fromLink)); } return; }
   if (mine !== turn) return;
   const mem = kept.get(slug), disk = read(KEY + slug); let mineSaved = null; if (disk) try { mineSaved = cleanProject(JSON.parse(disk), plan); } catch { /* unreadable file: start fresh */ }
@@ -98,10 +98,10 @@ async function openHome(slug, fromLink) {
   if (fromLink && !linked) shell.toast('That link could not be read, so this is the home as it was.', 5000);
   else if (linked) shell.toast(mineSaved ? 'Opened from a link. Your own saved version stays until you press Save view.' : 'Opened from a link. Press Save view to keep it.', 5000);
   if (quick) { syncHome(); return; }
-  if (home) { home.dispose(); home = null; freshCanvas(); } else if (stay) freshCanvas();
-  try { home = await createHomeWorld({ canvas: $('home'), plan, base: `../walk/data/${slug}/`, onProgress: p => { if (mine === turn) { progress = p; cover(); } } }); }
+  if (home) { home.dispose(); home = null; } if (drawn) freshCanvas(); drawn = true; lost = false; // never two homes on one canvas, even when one is still loading
+  let made; try { made = await createHomeWorld({ canvas: $('home'), plan, base: `../walk/data/${slug}/`, onProgress: p => { if (mine === turn) { progress = p; cover(); } } }); }
   catch (e) { if (mine === turn) { homeState = /webgl/i.test(e.message) ? 'nogl' : 'error'; homeError = 'The 3D code did not arrive.'; cover(); } return; }
-  if (mine !== turn) { home.dispose(); return; }
+  if (mine !== turn) { made.dispose(); return; } home = made;
   home.resize(innerWidth, innerHeight); home.setDoc(S().doc); home.setCamera(S().cam, 0); home.show('live', S().cam.kind === 'above'); home.onSwap = holdPicture; home.onDraw = () => { if (wantShow) light(); drawMarks(); };
   try { await home.loadBaked(); ui.baked = true; } catch { ui.baked = false; }
   if (mine !== turn) return; homeState = 'ready'; syncHome(); home.setActive(!isMap()); cover(); refresh(true); hint();
@@ -238,7 +238,7 @@ const act = {
   send() { navigator.share({ title: 'SHOWHAUS home', url: ui.link }).catch(() => {}); },
   fresh() { const s = S(); edit('start again', createProject(s.sceneId, s.plan).doc); store.set({ selected: null, shot: null }, 'ui'); act.resetView(); shell.toast('Back to the plan. Undo brings your version back.'); },
   // The next home did not arrive and this one is still here.
-  stayHome() { if (!home || wantSlug === S().sceneId) return; turn++; wantSlug = S().sceneId; homeState = 'ready'; history.replaceState(null, '', `${location.pathname}?home=${wantSlug}`); syncHome(); cover(); refresh(true); },
+  stayHome() { if (!home || wantSlug === S().sceneId) return; if (lost) { history.replaceState(null, '', `${location.pathname}?home=${S().sceneId}`); return openHome(S().sceneId); } turn++; wantSlug = S().sceneId; homeState = 'ready'; history.replaceState(null, '', `${location.pathname}?home=${wantSlug}`); syncHome(); cover(); refresh(true); },
   home(k) { const s = S(); if (k === s.sceneId) { if (homeState === 'error') act.stayHome(); return; } if (homeState === 'loading') return; drop(); stop(); cancelDraft(); history.replaceState(null, '', `${location.pathname}?home=${k}`); ui.extra = null; ui.file = null; openHome(k).then(() => enterWorld()); },
 };
 let lightWas = null; const lightFrom = () => { const b = lightWas || S().doc; lightWas = null; return b; };
@@ -295,11 +295,12 @@ function bindHome() {
   const end = e => { if (!pts.delete(e.pointerId) || !g) return; delete c.dataset.drag; const k = g; if (k.kind === 'pinch') { if (!pts.size) g = null; return; } if (k.kind === 'move') endMove(e.type === 'pointerup'); g = null; if (k.kind === 'press' && e.type === 'pointerup') { tapHome(e.clientX, e.clientY); } };
   c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
   c.addEventListener('wheel', e => { e.preventDefault(); if (home && !ui.playing) dolly(clamp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0032), -0.5, 0.5)); }, { passive: false });
-  c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (c !== canvas || !home || home.canvas !== c) return; drop(); stop(); homeState = 'error'; homeError = 'The graphics card stopped drawing. Your changes are still here.'; cover(); });
+  c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (c !== canvas || !home || home.canvas !== c) return; lost = true; drop(); stop(); homeState = 'error'; homeError = 'The graphics card stopped drawing. Your changes are still here.'; cover(); });
 }
 function endMove(keep) { const s = S(), b = g.before, i = s.doc.items.find(x => x.id === g.grab.it.id) || g.grab.it; edit(`move ${i.label.toLowerCase()}`, keep ? s.doc : b, b); manip(false); if (keep && clashes(S().doc.items).has(i.id)) shell.toast(`${i.label} overlaps another piece.`, 2000); }
 
 function tapMap(ll, id) {
+  const sub = document.querySelector('#panel [name=sub]'); if (sub && !ui.drawing) sub.value = sub.getAttribute('value') || ''; // the tap is the answer now, not what was being typed
   if (ui.drawing) { if (ui.draftArea.length < 40) ui.draftArea = [...ui.draftArea, ll]; syncMap(); refresh(true); return say(`Corner ${ui.draftArea.length}`); }
   if (S().mode === 'discover') { if (id && S().layers.listings) act.listing(id); else if (S().listing) { store.set({ listing: null }, 'ui'); syncMap(); } return; }
   const p = S().panels.neighbourhood; if (!p || p === 'ask' || p === 'residents') setPanel('topics'); act.place(ll, '');
