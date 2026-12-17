@@ -1,5 +1,5 @@
 // Wiring: one state, one shell, two worlds (the home and the city). Input, saving, sharing, searching and playback live here.
-import { MODES, SLUGS, createProject, cleanProject, encodeShare, decodeShare, shareSlug, serialise, createStore, lighting, takeAt, totalSecs, freshId, toolDef, sideOf, homeCamera, openingView, aboveCamera, inArea, metres, dist3 } from './core.mjs';
+import { MODES, SLUGS, createProject, cleanProject, encodeShare, decodeShare, shareSlug, serialise, createStore, lighting, takeAt, totalSecs, freshId, toolDef, sideOf, homeCamera, openingView, aboveCamera, inArea, metres, dist3, contour } from './core.mjs';
 import { CATALOGUE, MAX_ITEMS, rectOf, rectInRoom, snap, clearances, clashes } from '../walk/plan-core.js';
 import { createShell, h } from './shell.mjs';
 import { createPanels } from './panels.mjs';
@@ -48,7 +48,7 @@ function syncMap() {
 function cover() {
   const again = fn => h('button', { type: 'button', class: 'btn pri', onclick: fn }, 'Try again'); let c = null;
   if (isMap()) c = cityState === 'loading' ? { title: 'Loading the map' } : cityState === 'error' ? { title: 'The map did not load', text: navigator.onLine ? 'The map service did not answer. The home still works.' : 'You are offline. The home still works.', actions: [again(openCity), h('button', { type: 'button', class: 'btn', onclick: () => act.mode('explore') }, 'Back to the home')] } : null;
-  else c = homeState === 'loading' ? { title: 'Loading the home', progress } : homeState === 'nogl' ? { title: 'This browser cannot draw 3D', text: 'Turn on hardware acceleration, or open this page in another browser. Discover and Neighbourhood need 3D as well.', actions: [again(() => location.reload())] } : homeState === 'error' ? { title: 'The home did not load', text: navigator.onLine ? homeError : 'You are offline.', actions: [again(() => openHome(wantSlug))] } : null;
+  else c = homeState === 'loading' ? { title: 'Loading the home', progress } : homeState === 'nogl' ? { title: 'This browser cannot draw 3D', text: 'Turn on hardware acceleration, or open this page in another browser. Discover and Neighbourhood need 3D as well.', actions: [again(() => location.reload())] } : homeState === 'error' ? { title: 'The home did not load', text: navigator.onLine ? homeError : 'You are offline.', actions: [again(() => openHome(wantSlug)), home && store && wantSlug !== S().sceneId && h('button', { type: 'button', class: 'btn', onclick: act.stayHome }, 'Back to the last home')].filter(Boolean) } : null;
   shell.cover(c);
 }
 const NS = 'http://www.w3.org/2000/svg';
@@ -62,7 +62,8 @@ function drawMarks() {
     if (s.mode === 'explore') { for (const m of s.doc.measures) line(m.a, m.b, metres(dist3(m.a, m.b)), m.est);
       if (ui.draft) { const q = home.project(ui.draft.p, ui.draft.p); if (q) { el('circle', { cx: q[0][0], cy: q[0][1], r: 6, class: 'mk-h', fill: 'none' }); el('circle', { cx: q[0][0], cy: q[0][1], r: 6, class: 'mk', fill: 'none' }); } } }
     const it = selected();
-    if (it) { const bad = clashes(s.doc.items).has(it.id) ? ' bad' : '', L = home.outline(it); for (const c of ['mk-sh', 'mk-s' + bad]) for (const [[x1, y1], [x2, y2]] of L) el('line', { x1, y1, x2, y2, class: c }); }
+    if (it) { const bad = clashes(s.doc.items).has(it.id) ? ' bad' : '', full = ui.manip, L = full ? home.outline(it) : contour(home.outline(it)), q = full ? '' : ' rest'; // at rest only the outer contour, so no line crosses the piece
+      for (const c of ['mk-sh' + q, 'mk-s' + bad + q]) for (const [[x1, y1], [x2, y2]] of L) el('line', { x1, y1, x2, y2, class: c }); }
     if (it && s.mode === 'furnish' && (ui.manip || ui.panel === 'dimensions')) { const c = clearances(s.plan, s.doc.items, it), r = rectOf(it), z = Math.min(it.h || 0.1, 1.1), // at the top of the piece, so a gap behind it is not hidden by it
       mx = (r[0] + r[2]) / 2, my = (r[1] + r[3]) / 2;
       if (c.w > 0.02) line([r[0], my, z], [r[0] - c.w, my, z], metres(c.w)); if (c.e > 0.02) line([r[2], my, z], [r[2] + c.e, my, z], metres(c.e)); if (c.s > 0.02) line([mx, r[1], z], [mx, r[1] - c.s, z], metres(c.s)); if (c.n > 0.02) line([mx, r[3], z], [mx, r[3] + c.n, z], metres(c.n)); }
@@ -75,22 +76,28 @@ let keyed = false; addEventListener('keydown', () => { keyed = true; }, true); a
 // ---------------------------------------------------------------- the two worlds
 let wantSlug, turn = 0;
 async function openHome(slug, fromLink) {
-  const mine = ++turn, stay = store && S().sceneId === slug; wantSlug = slug; homeState = 'loading'; progress = 0; if (store) cover(); else shellless('Loading the home');
+  const mine = ++turn, was = homeState, stay = store && S().sceneId === slug; wantSlug = slug; homeState = 'loading'; progress = 0; if (store) cover(); else shellless('Loading the home');
   let plan; try { plan = await fetch(`../arrange/plans/${slug}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }); plan.slug ||= slug; } catch { if (mine === turn) { homeState = 'error'; homeError = 'The floor plan did not arrive.'; if (store) cover(); else shellless('The home did not load', navigator.onLine ? 'The floor plan did not arrive.' : 'You are offline.', () => openHome(slug, fromLink)); } return; }
   if (mine !== turn) return;
   const mem = kept.get(slug), disk = read(KEY + slug); let mineSaved = null; if (disk) try { mineSaved = cleanProject(JSON.parse(disk), plan); } catch { /* unreadable file: start fresh */ }
   const linked = fromLink ? decodeShare(fromLink, plan) : null, own = stay ? null : mem?.state, next = own || linked || mineSaved || createProject(slug, plan);
-  if (!stay) { // a new home: nothing read for the last one may be shown under this one
-    findCtl?.abort(); factCtl?.abort(); findCtl = factCtl = null; ui.find = { busy: false, error: null, query: null, results: null, searched: 0 }; ui.fact = { busy: false, error: null, data: null }; ui.zones = null; ui.draft = null; ui.seek = 0; lightWas = null; ui.saved = mineSaved?.version || 0;
+  const quick = stay && home && fromLink && was === 'ready'; // the same home, already drawn: a link only moves things in it
+  if (!stay || linked) { // a new home or another view of this one: nothing read for the last one may be shown under it
+    findCtl?.abort(); factCtl?.abort(); findCtl = factCtl = null; ui.find = { busy: false, error: null, query: null, results: null, searched: 0 }; ui.fact = { busy: false, error: null, data: null }; ui.zones = null; ui.draft = null; ui.seek = 0; lightWas = null;
+  }
+  if (!stay) {
+    if (store) { drop(); stop(); cancelDraft(); kept.set(S().sceneId, { state: S(), savedDoc, baseDoc, saved: ui.saved, history: store.history() }); } // taken now, not when the switch was asked for, so an edit made while it loaded is kept
+    ui.saved = own ? mem.saved : mineSaved?.version || 0;
     if (!store) { store = createStore(next); start(); } else store.replace(next, own && mem.history);
     savedDoc = own ? mem.savedDoc : linked ? null : next.doc; baseDoc = own ? mem.baseDoc : next.doc; kept.delete(slug);
   }
   if (linked && (stay || own)) openLink(linked);
-  if (stay && home && fromLink) { homeState = 'ready'; home.setCamera(S().cam, 0); }
+  if (!stay || linked) showCity();
+  if (quick) { homeState = 'ready'; home.setCamera(S().cam, 0); }
   app.removeAttribute('data-boot'); write(KEY + 'last', slug); refresh(true); cover();
   if (fromLink && !linked) shell.toast('That link could not be read, so this is the home as it was.', 5000);
   else if (linked) shell.toast(mineSaved ? 'Opened from a link. Your own saved version stays until you press Save view.' : 'Opened from a link. Press Save view to keep it.', 5000);
-  if (stay && home && fromLink) { syncHome(); return; }
+  if (quick) { syncHome(); return; }
   if (home) { home.dispose(); home = null; freshCanvas(); } else if (stay) freshCanvas();
   try { home = await createHomeWorld({ canvas: $('home'), plan, base: `../walk/data/${slug}/`, onProgress: p => { if (mine === turn) { progress = p; cover(); } } }); }
   catch (e) { if (mine === turn) { homeState = /webgl/i.test(e.message) ? 'nogl' : 'error'; homeError = 'The 3D code did not arrive.'; cover(); } return; }
@@ -112,17 +119,19 @@ const unsaved = () => (S().doc !== savedDoc && S().doc !== baseDoc) || [...kept.
 let cityJob = null;
 function openCity() {
   if (city3) return Promise.resolve(); if (cityJob) return cityJob; const offline = !navigator.onLine; let again = false; cityState = 'loading'; city.hidden = false; cover();
-  return cityJob = createMapWorld({ container: city, view: S().map, reduced, on: { tap: tapMap, move: v => { store.set({ map: v }, 'map'); }, settle() {} } })
-    .then(m => { city3 = m; cityState = 'ready'; m.jump(S().map); syncMap(); drawZones(); }).catch(() => { cityState = 'error'; city.replaceChildren(); again = offline && navigator.onLine; }).finally(() => { cityJob = null; if (again) return openCity(); // the connection came back while we were failing
+  return cityJob = createMapWorld({ container: city, view: S().map, reduced, on: { tap: tapMap, move: v => { if (city3 && isMap()) store.set({ map: v }, 'map'); }, settle() {} } })
+    .then(m => { city3 = m; cityState = 'ready'; m.jump(S().map); syncMap(); drawZones(); const fold = () => { if (ui.panel && !wide()) creditsShut(); }; fold(); m.map.once('idle', fold); }).catch(() => { cityState = 'error'; city.replaceChildren(); again = offline && navigator.onLine; }).finally(() => { cityJob = null; if (again) return openCity(); // the connection came back while we were failing
       cover(); city.classList.toggle('off', !isMap()); });
 }
+// Puts an open map where the project says it is, with this project's marks and records.
+function showCity() { if (city3) { city3.jump(S().map); syncMap(); drawZones(); } if (isMap()) enterWorld(); }
 let veilT = 0, inMap = null;
 function enterWorld() {
   const map = isMap(), swap = inMap !== null && inMap !== map; inMap = map; clearTimeout(veilT);
   // Through a plain smoked surface, never one world drawn over the other
   if (swap && !reduced()) { $('veil').getAnimations().forEach(a => a.cancel()); $('veil').animate([{ opacity: 0 }, { opacity: 1, offset: 0.45 }, { opacity: 1, offset: 0.52 }, { opacity: 0 }], { duration: 200, easing: 'linear' }); city.classList.toggle('off', map); veilT = setTimeout(() => city.classList.toggle('off', !isMap()), 97); } else city.classList.toggle('off', !map);
   canvas.inert = map; city.inert = !map; home?.setActive(!map); cover(); drawMarks();
-  if (map) { openCity(); city3?.resize(); if (S().mode === 'discover' && !ui.find.results && !ui.find.busy) act.search(S().query, true); if (S().mode === 'neighbourhood') { loadSuburbs(); if (S().place && !ui.fact.data && !ui.fact.busy) act.place(S().place.at, S().place.name, true); } } else if (home) syncHome();
+  if (map) { openCity(); city3?.resize(); syncMap(); if (S().mode === 'discover' && !ui.find.results && !ui.find.busy) act.search(S().query, true); if (S().mode === 'neighbourhood') { loadSuburbs(); if (S().place && !ui.fact.data && !ui.fact.busy) act.place(S().place.at, S().place.name, true); } } else if (home) syncHome();
 }
 
 // ---------------------------------------------------------------- records
@@ -139,12 +148,13 @@ async function drawZones() {
 
 // On a touch screen nothing shows a tool's name by hovering, so the names show for four seconds the first time each mode is opened.
 let hintT = 0; function hint() { const m = S().mode, k = KEY + 'seen', seen = (read(k) || '').split(','); if (!matchMedia('(hover: none)').matches || seen.includes(m)) return; write(k, [...seen, m].filter(Boolean).join()); ui.hint = true; refresh(); clearTimeout(hintT); hintT = setTimeout(() => { ui.hint = false; refresh(); }, 4000); }
+addEventListener('pointerdown', e => { if (ui.hint && e.target.closest?.('#home, #city')) { clearTimeout(hintT); ui.hint = false; refresh(); } }, true);
 
 // ---------------------------------------------------------------- what a person can do
 const setPanel = (id, kbd) => { const s = S(); ui.extra = null; ui.formError = null; store.set({ panels: { ...s.panels, [s.mode]: id } }, 'ui'); if (id && kbd) shell.focusPanel(); };
 const edit = (label, doc, before) => { const ok = store.commit(label, doc, before); return ok; };
 const patchItem = (it, p) => S().doc.items.map(i => i.id === it.id ? { ...i, ...p } : i);
-const setCam = (kind, p, t = 0) => { const s = S(), cam = { ...s.cam, kind, [kind]: { ...s.cam[kind], ...p } }, swap = kind !== s.cam.kind; store.set({ cam }, 'cam'); home?.setCamera(cam, ms(t && far(s.cam, cam))); if (swap) { light(); refresh(true); } };
+const setCam = (kind, p, t = 0, calm) => { const s = S(), cam = { ...s.cam, kind, [kind]: { ...s.cam[kind], ...p } }, swap = kind !== s.cam.kind; store.set({ cam }, 'cam'); home?.setCamera(cam, ms(t && far(s.cam, cam))); if (swap) { light(); refresh(!calm); } };
 // 400 to 900 ms, longer for a longer move; 800 ms between the room and the view from above
 const far = (a, b) => { if (a.kind !== b.kind) return 800; if (b.kind === 'above') return GLIDE; const d = Math.hypot(a.walk.x - b.walk.x, a.walk.y - b.walk.y), r = Math.abs(Math.atan2(Math.sin(a.walk.yaw - b.walk.yaw), Math.cos(a.walk.yaw - b.walk.yaw))); return clamp(320 + d * 70 + r * 90, 400, 900); };
 const here = () => { const s = S(), c = s.cam.walk; if (s.cam.kind === 'above') return [s.cam.above.x, s.cam.above.y]; return [c.x - Math.sin(c.yaw) * 2.2, c.y + Math.cos(c.yaw) * 2.2]; };
@@ -194,7 +204,7 @@ const act = {
   retake() { if (S().cam.kind !== 'walk') { act.view('walk'); return shell.toast('Shots are filmed from inside. Frame the view, then use it.'); } const { x, y, yaw, pitch, fov } = S().cam.walk; act.shot({ pose: { x, y, yaw, pitch, fov } }); shell.toast('The shot now uses this view.'); },
   moveShot(d) { const L = [...S().doc.shots], i = L.findIndex(x => x.id === S().shot); [L[i], L[i + d]] = [L[i + d], L[i]]; edit('reorder shots', { shots: L }); },
   dropShot() { const s = S(), L = s.doc.shots, i = L.findIndex(x => x.id === s.shot), next = L[i + 1] || L[i - 1]; edit('remove shot', { shots: L.filter(x => x.id !== s.shot) }); store.set({ shot: next?.id || null }, 'ui'); },
-  scrub(t) { ui.seek = t; const k = takeAt(S().doc.shots, t); if (k) setCam('walk', k.pose); }, play: () => play(false), record: () => ui.canRecord && play(true),
+  scrub(t) { ui.seek = t; const k = takeAt(S().doc.shots, t); if (k) setCam('walk', k.pose, 0, true); }, play: () => play(false), record: () => ui.canRecord && play(true),
   // city
   layer(k, v) { store.set({ layers: { ...S().layers, [k]: v } }, 'ui'); syncMap(); drawZones(); },
   startArea() { ui.drawing = true; ui.draftArea = []; store.set({ tools: { ...S().tools, discover: 'area' } }, 'ui'); syncMap(); refresh(true); },
@@ -205,16 +215,18 @@ const act = {
     q = String(q || '').trim().slice(0, 200); if (!q) return; findCtl?.abort(); const c = findCtl = new AbortController(); store.set({ query: q }, 'ui'); ui.find = { ...ui.find, busy: true, error: null }; refresh(true);
     try { const j = await getJSON(`/api/find?q=${encodeURIComponent(q)}&limit=48`, c); if (findCtl !== c) return; if (!j.query || !Array.isArray(j.results)) throw new Error('shape'); ui.find = { busy: false, error: null, query: j.query, results: j.results, searched: j.searched }; say(`${j.results.length} homes found`); }
     catch { if (findCtl !== c) return; ui.find = { ...ui.find, busy: false, error: navigator.onLine ? 'The listing search did not answer.' : 'You are offline, so listings cannot be searched.' }; }
-    syncMap(); refresh(true); const at = (ui.find.results || []).filter(r => r.lng != null);
-    if (!quiet && city3 && at.length && !ui.find.error) { const xs = at.map(r => r.lng).sort((a, b) => a - b), ys = at.map(r => r.lat).sort((a, b) => a - b), k = Math.floor(at.length * 0.1); city3.map.fitBounds([[xs[k], ys[k]], [xs[at.length - 1 - k], ys[at.length - 1 - k]]], { padding: pad(), maxZoom: 14.5, pitch: S().map.pitch, bearing: S().map.bearing, duration: ms(GLIDE) }); }
+    syncMap(); refresh(true); if (!quiet && !ui.find.error) act.fit();
   },
+  // Frames what the list shows. One far result in ten is left out at each edge, so the rest stay readable.
+  fit() { const s = S(), area = s.doc.area, at = (ui.find.results || []).filter(r => r.lng != null && (area.length < 3 || inArea(area, [r.lng, r.lat]))); if (!city3 || !at.length) return;
+    const xs = at.map(r => r.lng).sort((a, b) => a - b), ys = at.map(r => r.lat).sort((a, b) => a - b), k = Math.floor(at.length * 0.1), e = at.length - 1 - k; city3.map.fitBounds([[xs[k], ys[k]], [xs[e], ys[e]]], { padding: pad(), maxZoom: 14.5, pitch: s.map.pitch, bearing: s.map.bearing, duration: ms(GLIDE) }); },
   listing(id, fly) { let r = (ui.find.results || []).find(x => x.id === id); if (!r) return; if (!fly) { const same = ui.find.results.filter(x => x.lng === r.lng && x.lat === r.lat), k = same.findIndex(x => x.id === S().listing); if (same.length > 1) { r = same[(k + 1) % same.length]; id = r.id; shell.toast(`${same.length} homes at this point. Tap again for the next one.`); } } ui.extra = null; store.set({ listing: id, panels: { ...S().panels, discover: 'property' } }, 'ui'); syncMap(); if (fly) { shell.focusPanel(); if (r.lng != null) city3?.to({ center: [r.lng, r.lat], zoom: Math.max(S().map.zoom, 14.5), padding: pad() }); else shell.toast('This listing has no map position.'); } say(r.address); },
   async place(at, name, quiet) {
     factCtl?.abort(); const c = factCtl = new AbortController(); ui.fact = { busy: true, error: null, data: null }; ui.formError = null; store.set({ place: { at, name: name || '' } }, 'ui'); syncMap(); if (S().layers.schools) drawZones(); refresh(true);
     try { const j = await getJSON(`/api/hud/point?ll=${at.join(',')}`, c, 30000); if (factCtl !== c) return; ui.fact = { busy: false, error: null, data: j }; if (!quiet) say(`Records ready for ${j.label || j.suburb || 'this point'}`); }
     catch { if (factCtl !== c) return; ui.fact = { busy: false, data: null, error: navigator.onLine ? 'The public records did not answer.' : 'You are offline, so records cannot be read.' }; } refresh(true);
   },
-  async suburb(v) { const L = await loadSuburbs(); if (!L) { ui.formError = 'The suburb list did not load. Tap the map instead.'; return refresh(true); } const q = v.trim().toLowerCase(), m = L.find(x => `${x[0]} ${x[1]}`.toLowerCase() === q) || L.find(x => x[0].toLowerCase() === q) || L.find(x => q.length > 2 && x[0].toLowerCase().startsWith(q));
+  async suburb(v) { ui.tried = v; const L = await loadSuburbs(); if (!L) { ui.formError = 'The suburb list did not load. Tap the map instead.'; return refresh(true); } const q = v.trim().toLowerCase(), m = L.find(x => `${x[0]} ${x[1]}`.toLowerCase() === q) || L.find(x => x[0].toLowerCase() === q) || L.find(x => q.length > 2 && x[0].toLowerCase().startsWith(q));
     if (!m) { ui.formError = `No Sydney suburb matches “${v.trim()}”.`; return refresh(true); } const at = [m[3], m[2]]; city3?.to({ center: at, zoom: 14.2, padding: pad() }); act.place(at, m[0]); },
   topic: t => store.set({ topic: t }, 'ui'),
   // project
@@ -225,7 +237,9 @@ const act = {
   async copy() { try { await navigator.clipboard.writeText(ui.link); shell.toast('Link copied.'); } catch { document.querySelector('#panel [name=link]')?.select(); shell.toast('Press Copy on your keyboard. The link is selected.'); } },
   send() { navigator.share({ title: 'SHOWHAUS home', url: ui.link }).catch(() => {}); },
   fresh() { const s = S(); edit('start again', createProject(s.sceneId, s.plan).doc); store.set({ selected: null, shot: null }, 'ui'); act.resetView(); shell.toast('Back to the plan. Undo brings your version back.'); },
-  home(k) { const s = S(); if (k === s.sceneId || homeState === 'loading') return; drop(); stop(); cancelDraft(); kept.set(s.sceneId, { state: S(), savedDoc, baseDoc, history: store.history() }); history.replaceState(null, '', `${location.pathname}?home=${k}`); ui.extra = null; ui.file = null; openHome(k).then(() => enterWorld()); },
+  // The next home did not arrive and this one is still here.
+  stayHome() { if (!home || wantSlug === S().sceneId) return; turn++; wantSlug = S().sceneId; homeState = 'ready'; history.replaceState(null, '', `${location.pathname}?home=${wantSlug}`); syncHome(); cover(); refresh(true); },
+  home(k) { const s = S(); if (k === s.sceneId) { if (homeState === 'error') act.stayHome(); return; } if (homeState === 'loading') return; drop(); stop(); cancelDraft(); history.replaceState(null, '', `${location.pathname}?home=${k}`); ui.extra = null; ui.file = null; openHome(k).then(() => enterWorld()); },
 };
 let lightWas = null; const lightFrom = () => { const b = lightWas || S().doc; lightWas = null; return b; };
 const after = () => { cancelDraft(); syncMap(); if (!isMap()) return; };
@@ -334,7 +348,7 @@ function start() {
   });
   bindHome(); enterWorld(); addEventListener('resize', () => { home?.resize(innerWidth, innerHeight); if (home) home.setCamera(S().cam, 0); city3?.resize(); refresh(); });
   addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault(); });
-  addEventListener('hashchange', () => { const l = new URLSearchParams(location.hash.slice(1)).get('s'); if (!l) return; const k = shareSlug(l); if (!k) return shell.toast('That link could not be read, so nothing changed.', 5000); drop(); stop(); cancelDraft(); ui.extra = null; if (k !== S().sceneId) kept.set(S().sceneId, { state: S(), savedDoc, baseDoc, history: store.history() }); openHome(k, l).then(() => enterWorld()); });
+  addEventListener('hashchange', () => { const l = new URLSearchParams(location.hash.slice(1)).get('s'); if (!l) return; const k = shareSlug(l); if (!k) return shell.toast('That link could not be read, so nothing changed.', 5000); drop(); stop(); cancelDraft(); ui.extra = null; openHome(k, l).then(() => enterWorld()); });
   addEventListener('online', () => { if (isMap() && cityState === 'error') openCity(); });
 }
 const hash = new URLSearchParams(location.hash.slice(1)).get('s'), asked = new URLSearchParams(location.search).get('home'), last = read(KEY + 'last');

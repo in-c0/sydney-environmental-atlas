@@ -45,7 +45,8 @@ export function createShell({ on, panelFor }) {
       el.replaceChildren(...items.map(([id, label, kind, off], i) => h('button', { type: 'button', 'data-id': id, tabindex: i ? -1 : 0, class: off ? 'offb' : null, 'aria-label': off ? `${label}, not available yet` : label, onclick: e => { opener = e.currentTarget; on.tool(id, kind, side, e.detail === 0); } })));
       el.classList.remove('swap'); if (lastMode && lastMode !== s.mode) { void el.offsetWidth; el.classList.add('swap'); // tools both modes have stay still; the others cross over
         for (const b of el.children) b.classList.toggle('new', !was.some(w => w.id === b.dataset.id && w.y === b.offsetTop));
-        const g = h('div', { class: 'ghost', 'aria-hidden': 'true' }, was.filter(w => ![...el.children].some(b => b.dataset.id === w.id && b.offsetTop === w.y)).map(w => h('span', { style: `top:${w.y}px`, html: w.svg }))); el.append(g); setTimeout(() => g.remove(), 70); } railKey[side] = key;
+        const g = h('div', { class: 'ghost', 'aria-hidden': 'true' }, was.filter(w => ![...el.children].some(b => b.dataset.id === w.id && b.offsetTop === w.y)).map(w => h('span', { style: `top:${w.y}px`, html: w.svg }))); el.append(g); setTimeout(() => g.remove(), 100);
+        const y1 = el.offsetHeight, y0 = y1 + (was.length - items.length) * 46; if (y0 !== y1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) el.animate([{ height: y0 + 'px' }, { height: y1 + 'px' }], { duration: 90, easing: 'cubic-bezier(.3, 0, .2, 1)' }); } railKey[side] = key;
       if (had) (el.querySelector(`[data-id=${had}]`) || el.firstChild)?.focus();
     }
     for (const b of el.querySelectorAll(':scope > button')) {

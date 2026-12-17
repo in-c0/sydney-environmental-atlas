@@ -182,3 +182,10 @@ export function createStore(initial) {
   function fix(n) { return { ...n, selected: n.doc.items.some(i => i.id === n.selected) ? n.selected : null, shot: n.doc.shots.some(x => x.id === n.shot) ? n.shot : n.doc.shots[0]?.id || null }; }
 }
 export const freshId = (list, p) => { let n = 0; for (const i of list) { const m = /^[a-z](\d+)$/.exec(i.id); if (m && i.id[0] === p) n = Math.max(n, +m[1] + 1); } return p + n; };
+
+// The outer contour of a set of screen segments: the convex hull of their ends, as segments.
+export function contour(segs) {
+  const pts = segs.flat().slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]); if (pts.length < 3) return segs;
+  const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]), half = L => { const r = []; for (const p of L) { while (r.length > 1 && turn(r[r.length - 2], r[r.length - 1], p) <= 1e-6) r.pop(); r.push(p); } r.pop(); return r; };
+  const c = [...half(pts), ...half([...pts].reverse())]; return c.map((p, i) => [p, c[(i + 1) % c.length]]);
+}
