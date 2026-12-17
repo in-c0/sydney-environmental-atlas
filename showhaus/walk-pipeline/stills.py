@@ -55,12 +55,13 @@ DETAIL = {
     'buildtec-erina-2-wide': [((0, 0, .20, 1), 'At left a strip of a glass door in a black frame, outside one round leafy green tree behind a fence, a plain flat patio roof above, grey decking below. Right of the frame a solid plain white wall with white skirting on a pale oak floor with soft sun. ' + OUT)],
     'buildtec-erina-3-wide': [((.05, .18, .36, .68), 'Black framed window of two panes in a pale grey wall, seen from outside. Inside a white kitchen: white bench with a black tap and a bowl, steel two-door fridge with black handles, plain cream door, black television, end of a cream sofa with a teal cushion, two white cone pendants. '),
         ((.47, .26, .68, .80), 'Sliding door of four clear panes with slim dark frames, all closed, seen from outside, pale oak floor, dining chairs and a window inside, a plain timber bench outside. '), ((.63, 0, 1, .55), 'Flat white patio roof, dark steel post. ' + OUT)],
-    'buildtec-erina-4-wide': [((.17, .31, .49, .66), 'Wide glass sliding door of four clear panes in black frames, a dark straight steel post outside, oak dining table with a vase and white chairs in front, white cone pendant. ' + BENCH + OUT)],
+    'buildtec-erina-4-wide': [((.17, .31, .49, .66), 'Seen from inside a room: a wide sliding door of four panes in black frames with perfectly invisible glass, no reflections at all, no second table and no second lamp. Outside one dark straight steel post. In front, inside, one oak dining table with one vase, white chairs, one white cone pendant. ' + BENCH + OUT)],
     'buildtec-avalon-0-wide': [((.75, .05, 1, .82), 'Wide glass sliding door: three dark aluminium frames stacked at left, then slim cream coloured uprights, black head rail, a flat plain patio roof outside, grey decking and the end of a timber bench. ' + OUT), ((.78, .58, 1, 1), 'Right end of a large white kitchen island: one plain white stone top with a thin edge and one flat plain white front panel that runs to the very end, warm grey shade on the front, the end of a timber bench outside at the top right. ')],
     'buildtec-avalon-1-wide': [((.40, .26, .60, .62), 'White corner of a room with one framed abstract picture in brown and ochre, a cream sofa, a vase with green leaves on an oak table, white cone pendant. No lamp on a stand. ')],
     'buildtec-avalon-2-wide': [((.46, .22, .72, .70), 'Small cream sofa for two with exactly one dark grey cushion on its right seat and none on its left, one framed abstract picture in brown and ochre above it on a white wall. '), ((.66, .52, 1, 1), 'Large cream linen sofa with one teal cushion at the far end and one rust orange cushion near the camera. ')],
     'buildtec-avalon-3-wide': [((.38, .20, .72, .80), 'View into a bright room through a wide open glass door with slim cream uprights: white kitchen island with a steel sink and a black tap, steel two-door fridge, white cupboards, oak dining table, white chairs on thin black metal legs, white cone pendants, pale oak floor. '), ((.20, .22, .41, .64), 'White outside wall with two windows of three panes in dark frames; inside the right one a white cone pendant, a black television, an oak cabinet and the end of a cream sofa. '), ((.76, .02, 1, 1), 'Right side of a wide glass sliding door seen from a covered deck: three slim dark aluminium door frames standing side by side in front of the opening, a thick dark outer frame, then a plain pale grey outside wall in shade with a patch of sun at the bottom. Inside plain white walls and pale oak floor. ')],
-    'buildtec-avalon-4-wide': [((.37, .20, .67, .74), 'White kitchen with plain white splashback, white island, four round oak stools on black legs, two white cone pendants, glass sliding door with slim cream uprights. ' + BENCH + OUT)]}
+    'buildtec-avalon-4-wide': [((.37, .20, .67, .74), 'White kitchen with plain white splashback, white island, four round oak stools on black legs, two white cone pendants, glass sliding door with slim cream uprights. ' + BENCH + OUT)],
+    'buildtec-avalon-5-wide': [((.17, .20, .47, .62), 'A wide black framed window of three panes in a plain white wall, seen from inside. The glass is invisible, with no reflections at all. Outside only an empty mown lawn with nothing on it, a plain dark blue-grey metal fence of one even colour and round leafy trees. In front one white floor lamp on a black stand, one green plant in a white pot, the back of a cream sofa. '), ((0, .18, .16, .64), 'Part of a black framed window in a plain white wall, seen from inside. The glass is invisible, with no reflections. Outside only an empty mown lawn, a plain dark blue-grey metal fence of one even colour and one round leafy tree. ')]}
 SHAPE = {'wide': (1536, 864, 66.03), 'tall': (864, 1536, 84.15)}; TRIM = 0.035  # the capture sees 4 % more than the app's camera
 
 def render(cond, out, seed, kind, *only):
@@ -136,10 +137,11 @@ def align(cond, raw, seed, out):
     json.dump(rows, open(f'{out}/rows.json', 'w'), indent=1)
 
 # Chosen by eye, then checked by someone else: the seed of the whole room, then (part, its seed, box to use or None for all of it).
+SCREENS = {'buildtec-avalon-2-wide': [(.19, .28, .40, .64)], 'buildtec-avalon-5-wide': [(.54, .35, .71, .57)]}
 PICK = {
     'buildtec-erina-0-wide': (12, [(0, 22, (.72, .22, 1, .72)), (1, 21, (.735, .665, 1, 1))]), 'buildtec-erina-1-wide': (13, [(0, 22, (.515, .305, .655, .60))]), 'buildtec-erina-2-wide': (13, [(0, 21, (0, .42, .20, .95)), (0, 21, (.078, .28, .20, .50))]),
     'buildtec-erina-3-wide': (13, [(0, 21, (.072, .205, .338, .655)), (1, 22, (.492, .29, .641, .75))]), 'buildtec-erina-4-wide': (12, [(0, 21, (.19, .33, .465, .60))]),
-    'buildtec-avalon-0-wide': (12, [(0, 22, None)]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .262, .464, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, None)]),
+    'buildtec-avalon-0-wide': (12, [(0, 22, None)]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .262, .464, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, (.48, .24, .69, .61))]),
     'buildtec-avalon-3-wide': (12, [(0, 22, None), (1, 21, (.225, .30, .36, .62))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63)), (0, 22, (.495, .215, .53, .42), 'clone')]), 'buildtec-avalon-5-wide': (12, [])}
 
 def settle(a, b, cv2, np, T=420, to=None):  # b moved onto a, window by window, smoothly: what one flat move for the whole picture leaves over
@@ -172,6 +174,9 @@ def join(cond, parts, out, *seeds):
             diff = np.clip(cv2.GaussianBlur(old, (0, 0), 4) - cv2.GaussianBlur(b, (0, 0), 4), -36, 36); b = np.clip(b + np.dstack([soft(diff[..., i] * ring) for i in range(3)]) / (soft(ring) + 1e-3)[..., None], 0, 255)
             if how: M8 = np.zeros((h, w), 'uint8'); M8[t:d, l:r] = 255; u8 = lambda a: np.clip(a, 0, 255).astype('uint8'); b = cv2.seamlessClone(u8(b), u8(old), M8, ((l + r) // 2, (t + d) // 2), cv2.NORMAL_CLONE).astype('float32'); m[:] = 1  # only the drawing of the part, in the colours around it
             full[y0:y1, x0:x1] = b * m[..., None] + old * (1 - m[..., None]); pic = full[dy:H - dy, dx:W - dx]; print(f'   part {n}: settled by up to {most:.0f} px')
+        for box in SCREENS.get(v, []):  # a television that is off shows no second room: the model's own plain dark screen
+            x0, y0, x1, y1 = crop_of(box, W, H); g = cv2.cvtColor(model[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY); n, lab, st, _ = cv2.connectedComponentsWithStats((g < 70).astype('uint8')); k = 1 + int(np.argmax(st[1:, 4])); hull = cv2.convexHull(cv2.findNonZero((lab == k).astype('uint8'))); m = np.zeros(g.shape, 'uint8'); cv2.fillConvexPoly(m, hull, 1)
+            m = cv2.GaussianBlur(cv2.erode(m, np.ones((5, 5))).astype('float32'), (0, 0), 1.2)[..., None]; full = cv2.copyMakeBorder(pic, dy, dy, dx, dx, cv2.BORDER_REFLECT_101).astype('float32'); full[y0:y1, x0:x1] = model[y0:y1, x0:x1].astype('float32') * .8 * m + full[y0:y1, x0:x1] * (1 - m); pic = full[dy:H - dy, dx:W - dx]
         cv2.imwrite(f'{out}/{v}.png', np.clip(pic, 0, 255).astype('uint8'))
     json.dump(rows, open(f'{out}/rows.json', 'w'), indent=1)
 
@@ -189,7 +194,8 @@ def place(src, app, *passed):
     rows = {r['v']: r for r in json.load(open(f'{src}/rows.json'))}
     for slug in VIEWS:
         f = f'{app}/{slug}.json'; have = {p['src']: p for p in json.load(open(f))['pictures']}
-        for v in passed:
+        for v in passed:  # a name with a minus in front takes the picture out
+            if v.startswith('-' + slug): name = v[len(slug) + 2:] + '.jpg'; have.pop(f'{slug}/{name}', None); os.path.exists(f'{app}/{slug}/{name}') and os.remove(f'{app}/{slug}/{name}'); continue
             if not v.startswith(slug): continue
             r = rows[v]; name = v[len(slug) + 1:] + '.jpg'; os.makedirs(f'{app}/{slug}', exist_ok=True)
             cv2.imwrite(f'{app}/{slug}/{name}', cv2.imread(f'{src}/{v}.png'), [cv2.IMWRITE_JPEG_QUALITY, 84, cv2.IMWRITE_JPEG_PROGRESSIVE, 1, cv2.IMWRITE_JPEG_OPTIMIZE, 1])
