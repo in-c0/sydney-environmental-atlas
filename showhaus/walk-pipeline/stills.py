@@ -138,17 +138,19 @@ def align(cond, raw, seed, out):
 
 # Chosen by eye, then checked by someone else: the seed of the whole room, then (part, its seed, box to use or None for all of it).
 SCREENS = {'buildtec-avalon-2-wide': [(.19, .28, .40, .64)], 'buildtec-avalon-5-wide': [(.54, .35, .71, .57)]}
-LINES = {'buildtec-erina-0-wide': [(.8205, .135, .8335, .288)], 'buildtec-avalon-3-wide': [(.617, .262, .633, .408), (.70, .255, .795, .345)]}  # a thin cord or a bare ceiling that came out broken: the model's own lines, in the colours around them
+FINE = ('buildtec-avalon-0-wide',)
+CORDS = {'buildtec-erina-0-wide': [(.8175, .135, .836, .285)], 'buildtec-avalon-3-wide': [(.6175, .262, .6325, .408)], 'buildtec-avalon-4-wide': [(.505, .215, .523, .365)]}
+LINES = {'buildtec-erina-0-wide': [(.172, .065, .212, .237), (.432, .155, .468, .275)], 'buildtec-avalon-3-wide': [(.70, .255, .795, .345), (.655, .77, .69, .90)]}  # a thin cord or a bare ceiling that came out broken: the model's own lines, in the colours around them
 PICK = {
     'buildtec-erina-0-wide': (12, [(0, 22, (.72, .22, 1, .72)), (1, 21, (.735, .665, 1, 1)), (2, 21, (.19, .215, .465, .585)), (3, 21, (.755, .235, 1, .60), 'flat')]), 'buildtec-erina-1-wide': (13, [(0, 23, (.505, .215, .895, .77))]), 'buildtec-erina-2-wide': (13, [(0, 21, (0, .42, .20, .95)), (0, 21, (.078, .28, .20, .50))]),
     'buildtec-erina-3-wide': (13, [(0, 21, (.072, .205, .338, .655)), (1, 22, (.492, .29, .641, .75))]), 'buildtec-erina-4-wide': (12, [(0, 21, (.19, .33, .465, .60))]),
-    'buildtec-avalon-0-wide': (12, [(0, 22, (.74, .04, 1, .70)), (0, 22, (.86, .58, 1, .79)), (1, 22, (.90, .80, 1, 1))]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .262, .464, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, (.48, .24, .69, .61))]),
-    'buildtec-avalon-3-wide': (12, [(0, 22, (.37, .19, .705, .81)), (0, 21, (.575, .379, .645, .475)), (1, 21, (.225, .30, .36, .62)), (2, 21, (.80, .04, 1, 1))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63)), (0, 22, (.495, .215, .53, .42), 'clone')]), 'buildtec-avalon-5-wide': (12, [])}
+    'buildtec-avalon-0-wide': (12, [(0, 22, (.757, .04, 1, .70)), (0, 21, (.757, .04, 1, .375)), (0, 22, (.86, .58, 1, .79)), (1, 22, (.90, .80, 1, 1))]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .262, .464, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, (.48, .24, .69, .61))]),
+    'buildtec-avalon-3-wide': (12, [(0, 22, (.37, .19, .705, .81)), (0, 21, (.575, .379, .645, .475)), (1, 21, (.228, .28, .35, .585)), (2, 21, (.80, .04, 1, 1))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63))]), 'buildtec-avalon-5-wide': (12, [])}
 
-def settle(a, b, cv2, np, T=420, to=None, far=32):  # b moved onto a, window by window, smoothly: what one flat move for the whole picture leaves over
+def settle(a, b, cv2, np, T=420, to=None, far=32, grid=(5, 8)):  # b moved onto a, window by window, smoothly: what one flat move for the whole picture leaves over
     H, W = a.shape[:2]; A, B = edges(a, cv2, np), edges(b, cv2, np); yy, xx = np.mgrid[0:H, 0:W].astype('float32'); sx = np.zeros((H, W), 'float32'); sy = sx.copy(); sw = sx + 1e-6; most = 0
-    for cy in np.linspace(T / 3, H - T / 3, 5):
-        for cx in np.linspace(T / 2, W - T / 2, 8):
+    for cy in np.linspace(T / 3, H - T / 3, grid[0]):
+        for cx in np.linspace(T / 2, W - T / 2, grid[1]):
             x0, x1, y0, y1 = [int(v) for v in (max(0, cx - T / 2), min(W, cx + T / 2), max(0, cy - T / 3), min(H, cy + T / 3))]; p, q = A[y0:y1, x0:x1], B[y0:y1, x0:x1]; dx = dy = 0
             if p.std() > .05 and q.std() > .05:
                 M = np.eye(2, 3, dtype='float32'); was = float(np.corrcoef(p.ravel(), q.ravel())[0, 1])
@@ -156,8 +158,23 @@ def settle(a, b, cv2, np, T=420, to=None, far=32):  # b moved onto a, window by 
                     cc, M = cv2.findTransformECC(p, q, M, cv2.MOTION_TRANSLATION, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 200, 1e-5), None, 5)
                     if cc > was + .01 and math.hypot(M[0, 2], M[1, 2]) < far: dx, dy = M[0, 2], M[1, 2]
                 except cv2.error: pass
-            g = np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * 110 ** 2)); sx += g * dx; sy += g * dy; sw += g; most = max(most, math.hypot(dx, dy))
+            g = np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * (T * .262) ** 2)); sx += g * dx; sy += g * dy; sw += g; most = max(most, math.hypot(dx, dy))
     return pull(b, xx + sx / sw, yy + sy / sw, cv2, np, to), most
+
+def blend(a, b, m, cv2, np, levels=6):  # broad tones cross over slowly and fine texture quickly, so neither a tone step nor a doubled texture shows
+    pa, pb, pm = [a.astype('float32')], [b.astype('float32')], [m.astype('float32')]
+    for _ in range(levels): [p.append(cv2.pyrDown(p[-1])) for p in (pa, pb, pm)]
+    out = pa[-1] * (1 - pm[-1][..., None]) + pb[-1] * pm[-1][..., None]
+    for i in range(levels - 1, -1, -1):
+        size = pa[i].shape[1::-1]; up = lambda p: cv2.pyrUp(p, dstsize=size); out = up(out) + (pa[i] - up(pa[i + 1])) * (1 - pm[i][..., None]) + (pb[i] - up(pb[i + 1])) * pm[i][..., None]
+    far = cv2.GaussianBlur((m < .02).astype('float32'), (0, 0), 3)[..., None] * (np.minimum.reduce(np.meshgrid(*[np.minimum(np.arange(n), np.arange(n)[::-1]) for n in m.shape[::-1]])) < 12)[..., None]  # the rim of the crop stays as it was
+    return np.clip(out * (1 - far) + a * far, 0, 255)
+
+def cord(pic, model, box, cv2, np):  # one straight thin cord, where the model has it
+    H, W = model.shape[:2]; dx, dy = round(W * TRIM / 2), round(H * TRIM / 2); x0, y0, x1, y1 = [round(q * z) for q, z in zip(box, (W - 2 * dx, H - 2 * dy) * 2)]; g = cv2.cvtColor(model[dy + y0:dy + y1, dx + x0:dx + x1], cv2.COLOR_BGR2GRAY).astype('float32'); rows = np.arange(y0, y1)
+    dark = np.clip(np.median(g, 1, keepdims=True) - g - 12, 0, None); ok = dark.sum(1) > 20; k = np.polyfit(rows[ok], (dark[ok] * np.arange(x0, x1)).sum(1) / dark[ok].sum(1), 1); p = pic.astype('float32').copy(); t = np.linspace(0, 1, x1 - x0)[None, :, None]
+    p[y0:y1, x0:x1] = cv2.GaussianBlur(p, (0, 0), 2)[y0:y1, x0 - 3:x0 - 2] * (1 - t) + cv2.GaussianBlur(p, (0, 0), 2)[y0:y1, x1 + 2:x1 + 3] * t
+    top = rows[ok][0]; xx = np.arange(x0, x1)[None, :]; a = np.clip(1.5 - np.abs(xx - np.polyval(k, rows)[:, None]), 0, 1) * (rows[:, None] >= top); p[y0:y1, x0:x1] = p[y0:y1, x0:x1] * (1 - a[..., None]) + np.float32([44, 46, 50]) * a[..., None]; return p
 
 def join(cond, parts, out, *seeds):
     import cv2, numpy as np
@@ -169,12 +186,15 @@ def join(cond, parts, out, *seeds):
             b = cv2.resize(b, (w, h), interpolation=cv2.INTER_AREA).astype('float32'); full = cv2.copyMakeBorder(pic, dy, dy, dx, dx, cv2.BORDER_REFLECT_101); old = full[y0:y1, x0:x1]
             if part: u = crop_of(part, W, H); l, t, r, d = [max(0, u[0] - x0), max(0, u[1] - y0), min(w, u[2] - x0), min(h, u[3] - y0)]
             else: l, t, r, d = 0, 0, w, h
+            l, t, r, d = max(l, 14 if x0 > dx else 0), max(t, 14 if y0 > dy else 0), min(r, w - 14 if x1 < W - dx else w), min(d, h - 14 if y1 < H - dy else h)
             rim = max(6, round(min(r - l, d - t) * .05)); X, Y = np.arange(w) + .5, np.arange(h) + .5; up = lambda z: np.clip(z / rim, 0, 1).astype('float32')
             m = (up(Y - t) if y0 + t > dy else up(Y - t + rim)) * (up(d - Y) if y0 + d < H - dy else 1); m = m[:, None] * ((up(X - l) if x0 + l > dx else up(X - l + rim)) * (up(r - X) if x0 + r < W - dx else 1))[None, :]
             ring = ((m < .95) & (m > .02)).astype('float32'); sig = max(12, min(r - l, d - t) / 4); soft = lambda a: cv2.GaussianBlur(a, (0, 0), sig)  # the difference at the rim is carried softly inwards, so no step shows
             diff = np.clip(cv2.GaussianBlur(old, (0, 0), 4) - cv2.GaussianBlur(b, (0, 0), 4), -36, 36); b = np.clip(b + np.dstack([soft(diff[..., i] * ring) for i in range(3)]) / (soft(ring) + 1e-3)[..., None], 0, 255)
             if 'clone' in how: M8 = np.zeros((h, w), 'uint8'); M8[t:d, l:r] = 255; u8 = lambda a: np.clip(a, 0, 255).astype('uint8'); b = cv2.seamlessClone(u8(b), u8(old), M8, ((l + r) // 2, (t + d) // 2), cv2.NORMAL_CLONE).astype('float32'); m[:] = 1  # only the drawing of the part, in the colours around it
-            full[y0:y1, x0:x1] = b * m[..., None] + old * (1 - m[..., None]); pic = full[dy:H - dy, dx:W - dx]; print(f'   part {n}: settled by up to {most:.0f} px')
+            full[y0:y1, x0:x1] = b if 'clone' in how else blend(old, b, m, cv2, np); pic = full[dy:H - dy, dx:W - dx]; print(f'   part {n}: settled by up to {most:.0f} px')
+        if v in FINE: pic, most = settle(model[dy:H - dy, dx:W - dx], np.clip(pic, 0, 255).astype('uint8'), cv2, np, T=200, far=9, grid=(9, 16)); pic = pic.astype('float32')  # once more in small windows
+        for box in CORDS.get(v, []): pic = cord(pic, model, box, cv2, np)
         for box in LINES.get(v, []):
             full = np.clip(cv2.copyMakeBorder(pic, dy, dy, dx, dx, cv2.BORDER_REFLECT_101), 0, 255).astype('uint8'); x0, y0, x1, y1 = [round(q * z + o) for q, z, o in zip(box, (W - 2 * dx, H - 2 * dy) * 2, (dx, dy) * 2)]
             x0, x1, y0, y1 = x0 - x0 % 2, x1 - x1 % 2, y0 - y0 % 2, y1 - y1 % 2; m = np.zeros((H, W), 'uint8'); m[y0:y1, x0:x1] = 255; pic = cv2.seamlessClone(cv2.morphologyEx(model, cv2.MORPH_OPEN, np.ones((7, 7), 'uint8')), full, m, ((x0 + x1) // 2, (y0 + y1) // 2), cv2.NORMAL_CLONE)[dy:H - dy, dx:W - dx]
