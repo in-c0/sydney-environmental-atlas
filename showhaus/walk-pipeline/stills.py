@@ -31,12 +31,26 @@ VIEWS = {
         ('Alfresco', 'Covered deck of grey timber boards under a flat roof, with a clean new plain rectangular timber table on straight black legs and two plain benches, a leafy plant in a dark pot, a wide sliding glass door standing open. Inside: a white kitchen island with a black tap, a steel two-door fridge with a centre seam between tall white cupboards, an oak dining table with white chairs. At left the sunlit white wing of the house with two windows, rooms visible through them. Green lawn, dark blue-grey fence. '),
         ('From the hall', DINING + KITCH + 'White island with four round oak stools on black legs, two small white cone pendants, plain white walls at left. ' + GARDEN),
         ('Family from the hall', SOFA + 'White floor lamp, one green plant in one white pot, flat black television on the white wall, long oak low cabinet, oak coffee table with a teal book and a white bowl, pale rug. ' + GARDEN)]}
+# An upright phone sees less of the room, so it gets words of its own.
+OAK, PAIR = 'One continuous pale oak floor. ', 'two white cone pendants on thin black cords'
+TALL = {
+    'buildtec-erina': ['Cream linen three seat sofa with exactly two cushions: one rust orange at its far end and one teal near the camera. Oak coffee table with a teal book and a white bowl, pale rug, one white floor lamp on a black stand. Two black framed windows in the white wall, white dining chairs and the end of an oak table far right. No plants in the room. ' + OAK + GARDEN,
+        'Light oak dining table, white upholstered chairs on thin black legs, a white vase with green leaves, one large white cone pendant. One small window at left and one wide glass sliding door at right. ' + OAK + GARDEN + TABLE,
+        'Large plain white kitchen island with one white bowl and nothing else on it, ' + PAIR + ', white wall cupboards, one black framed window above a white bench with a flat steel sink and a black tap. The wall left of the window is plain, solid and white. No door in this view. ' + GARDEN,
+        'Covered deck of grey timber boards under a flat plain roof. A smooth pale grey outside wall in shade. At the left edge part of a window with a white kitchen inside. A four panel sliding door of clear glass, dining chairs and a window visible inside. At right the end of a plain timber table and one plain bench with black ends. Green lawn, dark blue-grey fence, gum trees. ',
+        'Back corner of a cream linen sofa with exactly one teal cushion in front. An oak dining table with white chairs at left under one white cone pendant, a glass sliding door behind it, a white kitchen island far right, a plain white sliding door in the right wall. ' + OAK + GARDEN],
+    'buildtec-avalon': [BLIND + 'White handleless kitchen: a long row of plain white wall cupboards, plain white splashback, black cooktop and one black oven. In front a large plain white island with a flat steel sink, one black tap and a white bowl at the right edge, two round light oak stools at the bottom, ' + PAIR + '. No door and no garden in this view. ',
+        BLIND + 'Light oak dining table, white upholstered chairs on thin black legs, a white vase with green leaves, one white cone pendant. Behind it the back of a long cream sofa, a small cream sofa in the corner, one framed abstract picture in brown and ochre, the edge of a flat black television and an oak cabinet at left. No floor lamp, no potted plant. ' + OAK,
+        BLIND + 'Flat black television on the left wall above a long light oak low cabinet, oak coffee table with a white bowl and a teal book on a large pale rug that covers the whole floor in front. A small cream sofa with exactly one dark grey cushion under one framed abstract painting in brown and ochre. At the right edge only the plain arm of a cream sofa, with no cushion in view. ',
+        'Covered deck of grey timber boards, a plain rectangular timber table on straight black legs, one plain bench with black ends, one leafy green plant in a dark pot at left. A wide sliding glass door with slim white uprights. Inside: a white kitchen island with a black tap, white cone pendants, a steel fridge between tall white cupboards, an oak dining table with white chairs. ',
+        'Plain white wall at left. White kitchen with one black oven and a black tap, white island with four round oak stools on black legs, ' + PAIR + ', a glass sliding door at right. In front an oak dining table with white upholstered chairs on thin black legs. ' + OAK + GARDEN,
+        'Cream linen sofa seen from behind with exactly two cushions: one teal, and one rust orange at the far end. Oak coffee table with a teal book and a white bowl on a pale rug, flat black television on the white wall above a long oak low cabinet, one green plant in one white pot beside one wide window. No floor lamp. ' + GARDEN]}
 # Small, far things drift when the whole room is drawn at once. Each box (left, top, right, bottom of the trimmed picture) is drawn again large.
 CLOSE = ('Turn this 3D model view into a real photograph. Keep the exact outline, position, count and colour of everything in it; add nothing, remove nothing. Fine real texture, soft midday light, neutral white balance. ')
 OUT = 'Clear blue sky above the dark blue-grey fence, round leafy trees behind the fence, green lawn, no buildings. '
 BENCH = 'On grey timber decking one plain rectangular timber table with straight square black legs and two plain benches. '
 DETAIL = {
-    'buildtec-erina-0-wide': [((.60, .22, 1, .86), 'Oak dining table and white chairs with black legs on one continuous pale oak indoor floor, white cone pendant, black framed glass doors, outside a timber table on grey decking. ' + OUT), ((.66, .52, 1, 1), 'White dining chairs with thin black legs standing on one continuous indoor floor of warm pale oak boards, in soft sunlight; the rounded white arm of a linen sofa at left. Indoors only, no outdoor decking. ')],
+    'buildtec-erina-0-wide': [((.60, .22, 1, .86), 'Oak dining table and white chairs with black legs on one continuous pale oak indoor floor, white cone pendant, black framed glass doors, outside a timber table on grey decking. ' + OUT), ((.66, .52, 1, 1), 'White dining chairs with thin black legs standing on one continuous indoor floor of warm pale oak boards, in soft sunlight; the rounded white arm of a linen sofa at left. Indoors only, no outdoor decking. '), ((.18, .20, .48, .60), 'A dark framed sliding window of two perfectly clear panes in a plain white wall, seen from inside a room. The glass is invisible, with no reflections at all. Outside only a plain empty mown lawn with nothing standing on it, a plain grey blue metal fence and leafy green trees behind it. '), ((.74, .22, 1, .62), 'A wide glass sliding door in black aluminium frames seen from inside a room, with perfectly clear glass and no reflections at all. Outside only a plain empty lawn, a plain grey blue metal fence, leafy green trees, and one low timber table with a timber bench on a dark deck. In front one white cone pendant lamp and a vase with green leaves on an oak table with white chairs. ')],
     'buildtec-erina-1-wide': [((.49, .21, .90, .78), 'Seen from inside a room: pale oak indoor floor, an oak dining table with white chairs in front at left, and behind them a wide glass sliding door of four clear panes in black frames with no reflections. Outside the glass: one straight dark steel post at left, a flat plain grey patio roof. ' + BENCH + OUT)],
     'buildtec-erina-2-wide': [((0, 0, .20, 1), 'At left a strip of a glass door in a black frame, outside one round leafy green tree behind a fence, a plain flat patio roof above, grey decking below. Right of the frame a solid plain white wall with white skirting on a pale oak floor with soft sun. ' + OUT)],
     'buildtec-erina-3-wide': [((.05, .18, .36, .68), 'Black framed window of two panes in a pale grey wall, seen from outside. Inside a white kitchen: white bench with a black tap and a bowl, steel two-door fridge with black handles, plain cream door, black television, end of a cream sofa with a teal cushion, two white cone pendants. '),
@@ -57,7 +71,7 @@ def render(cond, out, seed, kind, *only):
                 v = f'{slug}-{i}-{k}'; o = f'{out}/{v}-s{seed}.png'
                 if (only and v not in only) or os.path.exists(o): continue
                 W, H, _ = SHAPE[k]
-                cmd = [TOOL, '--model', MODEL, '--base-model', 'flux2-klein-4b', '--quantize', '4', '--image-paths', f'{cond}/{v}.png', '--prompt', BASE + words, '--steps', '4', '--seed', str(seed), '--width', str(W), '--height', str(H), '--no-exif', '--output', o]
+                cmd = [TOOL, '--model', MODEL, '--base-model', 'flux2-klein-4b', '--quantize', '4', '--image-paths', f'{cond}/{v}.png', '--prompt', BASE + (TALL[slug][i] if k == 'tall' else words), '--steps', '4', '--seed', str(seed), '--width', str(W), '--height', str(H), '--no-exif', '--output', o]
                 for again in range(3):  # the graphics driver sometimes drops a job when other programs draw
                     if subprocess.run(cmd, env=env).returncode == 0: break
 
@@ -81,11 +95,15 @@ def detail(cond, out, seed, *only):
 def edges(im, cv2, np):
     g = cv2.GaussianBlur(cv2.cvtColor(im, cv2.COLOR_BGR2GRAY), (0, 0), 2).astype('float32'); m = np.hypot(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1)); return cv2.GaussianBlur(np.minimum(m / 40, 1), (0, 0), 3)
 
-def pull(b, mx, my, cv2, np, m=160):  # draw b at (mx, my). Where that runs past the picture's edge, the last m px stretch to reach it: no streaks, no mirror image
-    for a, L in ((mx, b.shape[1] - 1), (my, b.shape[0] - 1)):
+TOWARDS = {'buildtec-erina-3-wide': (.8136, .4431)}  # where the deck boards and the foot of the wall meet: a stretch towards this point keeps them all straight
+
+def pull(b, mx, my, cv2, np, to=None, m=160):  # draw b at (mx, my). Where that runs past the picture's edge, the last m px stretch to reach it: no streaks, no mirror image
+    if to: H, W = my.shape; vx, vy = [float(q[round(to[1] * H), round(to[0] * W)]) for q in (mx, my)]; was = my.copy()
+    for a, L in ((my, b.shape[0] - 1), (mx, b.shape[1] - 1)):
         for lo in (True, False):
             over = float(-a.min() if lo else a.max() - L)
             if over > 0: t = np.clip(((m - a) if lo else (a - L + m)) / (m + over), 0, 1); a += (over if lo else -over) * t * t
+        if a is my and to: low = was > vy + 60; mx += np.where(low, (mx - vx) / np.where(low, was - vy, 1) * (my - was), 0)
     return cv2.remap(b, mx, my, cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT_101)
 
 def align(cond, raw, seed, out):
@@ -100,7 +118,7 @@ def align(cond, raw, seed, out):
                 c0 = float(np.corrcoef(A.ravel(), B.ravel())[0, 1])
                 try: cc, M = cv2.findTransformECC(A, B, M, cv2.MOTION_HOMOGRAPHY, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 300, 1e-6), None, 5)
                 except cv2.error: print(v, 'could not be aligned'); continue
-                gy, gx = np.mgrid[0:H, 0:W].astype('float32'); g = cv2.perspectiveTransform(np.dstack([gx, gy]).reshape(-1, 1, 2), M).reshape(H, W, 2); w = pull(b, g[..., 0], g[..., 1], cv2, np)
+                gy, gx = np.mgrid[0:H, 0:W].astype('float32'); g = cv2.perspectiveTransform(np.dstack([gx, gy]).reshape(-1, 1, 2), M).reshape(H, W, 2); w = pull(b, g[..., 0].copy(), g[..., 1].copy(), cv2, np, TOWARDS.get(v))
                 q = np.float32([[[0, 0], [W, 0], [W, H], [0, H]]]).reshape(-1, 1, 2); moved = float(np.abs(cv2.perspectiveTransform(q, M) - q).max())
                 # what is left: local shift of 96 px tiles that hold clear edges
                 E = edges(w, cv2, np); left = []; T = 96; R = 32
@@ -124,7 +142,7 @@ PICK = {
     'buildtec-avalon-0-wide': (12, [(0, 22, None)]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .262, .464, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, None)]),
     'buildtec-avalon-3-wide': (12, [(0, 22, None), (1, 21, (.225, .30, .36, .62))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63)), (0, 22, (.495, .215, .53, .42), 'clone')]), 'buildtec-avalon-5-wide': (12, [])}
 
-def settle(a, b, cv2, np, T=420):  # b moved onto a, window by window, smoothly: what one flat move for the whole picture leaves over
+def settle(a, b, cv2, np, T=420, to=None):  # b moved onto a, window by window, smoothly: what one flat move for the whole picture leaves over
     H, W = a.shape[:2]; A, B = edges(a, cv2, np), edges(b, cv2, np); yy, xx = np.mgrid[0:H, 0:W].astype('float32'); sx = np.zeros((H, W), 'float32'); sy = sx.copy(); sw = sx + 1e-6; most = 0
     for cy in np.linspace(T / 3, H - T / 3, 5):
         for cx in np.linspace(T / 2, W - T / 2, 8):
@@ -136,13 +154,13 @@ def settle(a, b, cv2, np, T=420):  # b moved onto a, window by window, smoothly:
                     if cc > was + .01 and math.hypot(M[0, 2], M[1, 2]) < 32: dx, dy = M[0, 2], M[1, 2]
                 except cv2.error: pass
             g = np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * 110 ** 2)); sx += g * dx; sy += g * dy; sw += g; most = max(most, math.hypot(dx, dy))
-    return pull(b, xx + sx / sw, yy + sy / sw, cv2, np), most
+    return pull(b, xx + sx / sw, yy + sy / sw, cv2, np, to), most
 
 def join(cond, parts, out, *seeds):
     import cv2, numpy as np
     os.makedirs(out, exist_ok=True); dirs = dict(x.split('=') for x in seeds); rows = []; W, H, _ = SHAPE['wide']; dx, dy = round(W * TRIM / 2), round(H * TRIM / 2)
     for v, (seed, use) in PICK.items():
-        src = dirs[str(seed)]; rows += [r for r in json.load(open(f'{src}/rows.json')) if r['v'] == v]; model = cv2.imread(f'{cond}/{v}.png'); pic, most = settle(model, cv2.imread(f'{src}/full/{v}.png'), cv2, np); pic = match(pic, model, cv2, np).astype('float32')[dy:H - dy, dx:W - dx]; print(f'{v}: settled by up to {most:.0f} px')
+        src = dirs[str(seed)]; rows += [r for r in json.load(open(f'{src}/rows.json')) if r['v'] == v]; model = cv2.imread(f'{cond}/{v}.png'); pic, most = settle(model, cv2.imread(f'{src}/full/{v}.png'), cv2, np, to=TOWARDS.get(v)); pic = match(pic, model, cv2, np).astype('float32')[dy:H - dy, dx:W - dx]; print(f'{v}: settled by up to {most:.0f} px')
         for n, s2, part, *how in use:
             x0, y0, x1, y1 = crop_of(DETAIL[v][n][0], W, H); a = cv2.imread(f'{parts}/{v}-{n}-model.png'); b, most = settle(a, cv2.imread(f'{parts}/{v}-{n}-s{s2}.png'), cv2, np); w, h = x1 - x0, y1 - y0; b = match(b, a, cv2, np, a.shape[1] / w)
             b = cv2.resize(b, (w, h), interpolation=cv2.INTER_AREA).astype('float32'); full = cv2.copyMakeBorder(pic, dy, dy, dx, dx, cv2.BORDER_REFLECT_101); old = full[y0:y1, x0:x1]
