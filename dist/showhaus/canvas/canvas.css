@@ -132,7 +132,7 @@ blockquote { margin: 0; padding-left: 12px; border-left: 2px solid var(--text-2)
 /* phone on its side */
 @media (max-height: 479px) {
   :root { --giz: 48px; } #top { flex-direction: row; align-items: center; } #orient { flex-direction: row; } .menu { top: 52px; display: grid; grid-template-columns: 1fr 1fr; width: 340px; }
-  .rail { top: max(calc(50% - 89px), calc(72px + var(--t))); } #panel { top: calc(72px + var(--t)); max-height: calc(100dvh - 84px - var(--t) - var(--b)); width: 320px; } #panel[data-side=left] ~ #orient { visibility: hidden; }
+  .rail { top: max(calc(50% - 89px), calc(72px + var(--t))); } #panel { top: calc(72px + var(--t)); max-height: calc(100dvh - 84px - var(--t) - var(--b)); width: 320px; } #panel.open[data-side=left] ~ #orient { visibility: hidden; }
   #toast { max-width: 340px; } [data-panel=left] #toast { left: calc(404px + var(--l)); right: calc(80px + var(--r)); translate: none; margin: 0 auto; width: fit-content; } [data-panel=right] #toast { left: calc(136px + var(--l)); right: calc(404px + var(--r)); translate: none; margin: 0 auto; width: fit-content; }
   [data-panel=right] .maplibregl-ctrl-bottom-right { right: calc(404px + var(--r)) !important; } #cover { padding: 72px 80px 12px; } [data-panel=left] #cover { padding-left: calc(404px + var(--l)); } [data-panel=right] #cover { padding-right: calc(404px + var(--r)); }
 }
