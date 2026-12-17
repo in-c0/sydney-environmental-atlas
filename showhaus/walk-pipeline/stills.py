@@ -62,6 +62,15 @@ DETAIL = {
     'buildtec-avalon-3-wide': [((.38, .20, .72, .80), 'View into a bright room through a wide open glass door with slim cream uprights: white kitchen island with a steel sink and a black tap, steel two-door fridge, white cupboards, oak dining table, white chairs on thin black metal legs, white cone pendants, pale oak floor. '), ((.20, .22, .41, .64), 'White outside wall with two windows of three panes in dark frames; inside the right one a white cone pendant, a black television, an oak cabinet and the end of a cream sofa. '), ((.76, .02, 1, 1), 'Right side of a wide glass sliding door seen from a covered deck: three slim dark aluminium door frames standing side by side in front of the opening, a thick dark outer frame, then a plain pale grey outside wall in shade with a patch of sun at the bottom. Inside plain white walls and pale oak floor. ')],
     'buildtec-avalon-4-wide': [((.37, .20, .67, .74), 'White kitchen with plain white splashback, white island, four round oak stools on black legs, two white cone pendants, glass sliding door with slim cream uprights. ' + BENCH + OUT)],
     'buildtec-avalon-5-wide': [((.17, .20, .47, .62), 'A wide black framed window of three panes in a plain white wall, seen from inside. The glass is invisible, with no reflections at all. Outside only an empty mown lawn with nothing on it, a plain dark blue-grey metal fence of one even colour and round leafy trees. In front one white floor lamp on a black stand, one green plant in a white pot, the back of a cream sofa. '), ((0, .18, .16, .64), 'Part of a black framed window in a plain white wall, seen from inside. The glass is invisible, with no reflections. Outside only an empty mown lawn, a plain dark blue-grey metal fence of one even colour and one round leafy tree. ')]}
+CLOTH = 'Real woven linen with a visible weave, soft seams, slight creases where people sit, soft contact shadows. '
+JOIN = 'White satin painted cupboard doors with thin crisp dark shadow gaps exactly where the lines are, a soft grey shade under every edge, white stone top clearly brighter than the fronts below it. '
+for _v, _more in {  # visual review 4: cloth, white kitchens, copied looking trees
+    'buildtec-erina-0-wide': [((.36, .50, .81, 1), 'Cream linen three seat sofa seen from behind its right arm, one rust cushion and one teal cushion. ' + CLOTH)],
+    'buildtec-erina-1-wide': [((.52, .20, .895, .60), 'A garden seen through clear glass with no reflections, four panes in thin black frames: different natural gum trees of uneven shape and height behind a dark blue-grey fence, green lawn, a flat plain patio roof at the top. ' + BENCH)],
+    'buildtec-erina-2-wide': [((.28, .16, 1, 1), 'White kitchen in soft side light with an island in front, two lit white cone pendants, black tap, black oven and cooktop, pale grey splashback. ' + JOIN)],
+    'buildtec-avalon-0-wide': [((0, .04, .37, .72), 'A wall of tall plain white cupboards beside the end of a white stone island. ' + JOIN), ((.33, .26, .77, .70), 'The back wall of a white kitchen: a row of plain white wall cupboards above, white cupboards below, black oven and cooktop, a white island in front with a steel sink and a black tap. ' + JOIN)],
+    'buildtec-avalon-2-wide': [((.46, .22, .72, .70), 'Small cream sofa for two with exactly one dark grey cushion on its right seat and none on its left, one framed abstract picture in brown and ochre above it on a white wall. ' + CLOTH), ((.66, .52, 1, 1), 'Large cream sofa with one teal cushion at the far end and one rust orange cushion near the camera. ' + CLOTH)],
+}.items(): DETAIL[_v] += _more
 SHAPE = {'wide': (1536, 864, 66.03), 'tall': (864, 1536, 84.15)}; TRIM = 0.035  # the capture sees 4 % more than the app's camera
 
 def render(cond, out, seed, kind, *only):
@@ -86,7 +95,7 @@ def detail(cond, out, seed, *only):
     for v, boxes in DETAIL.items():
         for n, (box, words) in enumerate(boxes):
             o = f'{out}/{v}-{n}-s{seed}.png'
-            if (only and v not in only) or os.path.exists(o): continue
+            if (only and v not in only and f'{v}:{n}' not in only) or os.path.exists(o): continue  # 'view:2' makes only that part
             im = cv2.imread(f'{cond}/{v}.png'); x0, y0, x1, y1 = crop_of(box, im.shape[1], im.shape[0]); c = im[y0:y1, x0:x1]; k = math.sqrt(1.15e6 / (c.shape[0] * c.shape[1])); w, h = [max(16, round(a * k / 16) * 16) for a in (c.shape[1], c.shape[0])]
             src = f'{out}/{v}-{n}-model.png'; cv2.imwrite(src, cv2.resize(c, (w, h), interpolation=cv2.INTER_AREA if k < 1 else cv2.INTER_CUBIC))
             cmd = [TOOL, '--model', MODEL, '--base-model', 'flux2-klein-4b', '--quantize', '4', '--image-paths', src, '--prompt', CLOSE + words, '--steps', '4', '--seed', str(seed), '--width', str(w), '--height', str(h), '--no-exif', '--output', o]
