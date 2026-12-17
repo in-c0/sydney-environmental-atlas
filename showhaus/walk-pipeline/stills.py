@@ -240,4 +240,40 @@ def place(src, app, *passed):
             have[f'{slug}/{name}'] = {'view': r['view'], 'src': f'{slug}/{name}', 'aspect': r['aspect'], 'fov': r['fov']}
         json.dump({'how': 'Made on a computer of ours with the open image model FLUX.2 klein, from the stored 3D picture at this exact camera, then checked against it.', 'pictures': [have[k] for k in sorted(have)]}, open(f, 'w'), indent=1)
 
-if __name__ == '__main__': {'render': render, 'align': align, 'detail': detail, 'join': join, 'place': place}[sys.argv[1]](*sys.argv[2:])
+def lamps(cond, app):
+    """The lamps are lit in the 3D home but came out dull, and faded into the wall. Lights up the shades only, where the model has them. Run once on fresh pictures."""
+    import cv2, numpy as np, glob
+    from PIL import Image
+    for f in sorted(glob.glob(f'{app}/*/*-wide.jpg')):
+        slug, name = f[:-4].split('/')[-2:]; src = Image.open(f); p = np.asarray(src.convert('RGB')) / 255.; H, W, _ = p.shape
+        m = cv2.imread(f'{cond}/{slug}-{name}.png'); h, w, _ = m.shape; x, y = round(w * .0175), round(h * .0175); m = cv2.resize(m[y:h - y, x:w - x], (W, H), interpolation=cv2.INTER_AREA)
+        n, l, st, _ = cv2.connectedComponentsWithStats(((m.min(2) > 245) & (m.max(2) > 253)).astype('uint8')); glow = np.zeros((H, W), 'float32'); got = 0
+        for k in range(1, n):
+            bx, by, bw, bh, area = st[k]; one = l == k
+            if area < 60 or by + bh > H * .62 or not .55 < bh / bw < 1.5 or not .68 < area / (bw * bh) < .95: continue
+            rows = one[by:by + bh].sum(1); t, b = rows[max(1, bh // 8)], rows[-max(2, bh // 8)]
+            if not 1.12 < b / max(t, 1) < 2.6: continue  # a shade is narrow at the top and wide at the foot
+            mid = [np.where(one[by + r])[0].mean() for r in (max(1, bh // 8), bh - max(2, bh // 8))]
+            if abs(mid[0] - mid[1]) > bw * .07: continue  # and even on both sides; a sunlit cupboard door is not
+            got += 1; e = max(1, round(bw * .03)); full = np.zeros((H, W), 'uint8'); cv2.fillConvexPoly(full, cv2.convexHull(np.argwhere(one)[:, ::-1].astype('int32')), 1); core = cv2.erode(full, np.ones((2 * e + 1,) * 2, 'uint8')).astype('float32'); core = cv2.GaussianBlur(core, (0, 0), max(.8, bw * .022))
+            fall = np.clip(.62 + .38 * (np.arange(H) - by) / bh, 0, 1)[:, None]; glow = np.maximum(glow, core * fall)  # a little stronger toward the foot, where the bulb hangs
+        if not got: print(slug, name, 'no lamp'); continue
+        lit = 1 - (1 - p) * (1 - glow[..., None] * np.array([.86, .80, .66])); Image.fromarray((lit * 255).round().astype('uint8')).save(f, qtables=src.quantization, subsampling=2, optimize=True, progressive=True); print(slug, name, 'lamps', got)
+
+def balance(cond, app):
+    """White balance only: one gain per colour channel, so the white walls of each picture have the tint they have in the 3D home. Running it again changes nothing."""
+    import cv2, numpy as np, glob
+    from PIL import Image
+    lin = lambda q: np.where(q <= .04045, q / 12.92, ((q + .055) / 1.055) ** 2.4); back = lambda q: np.where(q <= .0031308, q * 12.92, 1.055 * np.clip(q, 0, None) ** (1 / 2.4) - .055)
+    lab = lambda q: cv2.cvtColor(q.astype('float32'), cv2.COLOR_RGB2LAB)
+    for f in sorted(glob.glob(f'{app}/*/*-wide.jpg')):
+        slug, name = f[:-4].split('/')[-2:]; src = Image.open(f); p = np.asarray(src.convert('RGB')) / 255.; H, W, _ = p.shape
+        m = cv2.imread(f'{cond}/{slug}-{name}.png')[..., ::-1]; h, w, _ = m.shape; x, y = round(w * .0175), round(h * .0175); m = cv2.resize(m[y:h - y, x:w - x], (W, H), interpolation=cv2.INTER_AREA) / 255.
+        P, M = lab(p), lab(m); white = (abs(M[..., 1]) < 6) & (M[..., 2] > -2) & (M[..., 2] < 16) & (M[..., 0] > 62) & (M[..., 0] < 97) & (P[..., 0] < 98)
+        d = np.median(M[white], 0) - np.median(P[white], 0); d[1:] = np.clip(d[1:], -3, 3)
+        if 'Alfresco' in VIEWS[slug][int(name[0])]: continue  # outside: its white walls stand in the shade, so they say nothing about the light
+        if abs(d[1:]).max() < .4: print(slug, name, 'already matches'); continue
+        c = np.median(P[white], 0); rgb = lambda v: lin(cv2.cvtColor(np.float32([[v]]), cv2.COLOR_LAB2RGB)[0, 0].astype(float)); g = rgb(c + [0, d[1], d[2]]) / rgb(c)
+        out = np.clip(back(lin(p) * g), 0, 1); Image.fromarray((out * 255).round().astype('uint8')).save(f, qtables=src.quantization, subsampling=2, optimize=True, progressive=True); print(slug, name, 'tint', d[1:].round(1), 'gain', g.round(3))
+
+if __name__ == '__main__': {'render': render, 'balance': balance, 'lamps': lamps, 'align': align, 'detail': detail, 'join': join, 'place': place}[sys.argv[1]](*sys.argv[2:])
