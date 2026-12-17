@@ -138,13 +138,14 @@ def align(cond, raw, seed, out):
 
 # Chosen by eye, then checked by someone else: the seed of the whole room, then (part, its seed, box to use or None for all of it).
 SCREENS = {'buildtec-avalon-2-wide': [(.19, .28, .40, .64)], 'buildtec-avalon-5-wide': [(.54, .35, .71, .57)]}
+LINES = {'buildtec-erina-0-wide': [(.8205, .135, .8335, .288)], 'buildtec-avalon-3-wide': [(.617, .262, .633, .408), (.70, .255, .795, .345)]}  # a thin cord or a bare ceiling that came out broken: the model's own lines, in the colours around them
 PICK = {
-    'buildtec-erina-0-wide': (12, [(0, 22, (.72, .22, 1, .72)), (1, 21, (.735, .665, 1, 1))]), 'buildtec-erina-1-wide': (13, [(0, 23, (.505, .215, .895, .77))]), 'buildtec-erina-2-wide': (13, [(0, 21, (0, .42, .20, .95)), (0, 21, (.078, .28, .20, .50))]),
+    'buildtec-erina-0-wide': (12, [(0, 22, (.72, .22, 1, .72)), (1, 21, (.735, .665, 1, 1)), (2, 21, (.19, .215, .465, .585)), (3, 21, (.755, .235, 1, .60), 'flat')]), 'buildtec-erina-1-wide': (13, [(0, 23, (.505, .215, .895, .77))]), 'buildtec-erina-2-wide': (13, [(0, 21, (0, .42, .20, .95)), (0, 21, (.078, .28, .20, .50))]),
     'buildtec-erina-3-wide': (13, [(0, 21, (.072, .205, .338, .655)), (1, 22, (.492, .29, .641, .75))]), 'buildtec-erina-4-wide': (12, [(0, 21, (.19, .33, .465, .60))]),
-    'buildtec-avalon-0-wide': (12, [(0, 22, (.74, .04, 1, .70)), (1, 22, (.90, .80, 1, 1))]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .262, .464, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, (.48, .24, .69, .61))]),
-    'buildtec-avalon-3-wide': (12, [(0, 22, None), (0, 21, (.575, .365, .645, .475)), (1, 21, (.225, .30, .36, .62)), (2, 21, (.80, .04, 1, 1))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63)), (0, 22, (.495, .215, .53, .42), 'clone')]), 'buildtec-avalon-5-wide': (12, [])}
+    'buildtec-avalon-0-wide': (12, [(0, 22, (.74, .04, 1, .70)), (0, 22, (.86, .58, 1, .79)), (1, 22, (.90, .80, 1, 1))]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .262, .464, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, (.48, .24, .69, .61))]),
+    'buildtec-avalon-3-wide': (12, [(0, 22, (.37, .19, .705, .81)), (0, 21, (.575, .379, .645, .475)), (1, 21, (.225, .30, .36, .62)), (2, 21, (.80, .04, 1, 1))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63)), (0, 22, (.495, .215, .53, .42), 'clone')]), 'buildtec-avalon-5-wide': (12, [])}
 
-def settle(a, b, cv2, np, T=420, to=None):  # b moved onto a, window by window, smoothly: what one flat move for the whole picture leaves over
+def settle(a, b, cv2, np, T=420, to=None, far=32):  # b moved onto a, window by window, smoothly: what one flat move for the whole picture leaves over
     H, W = a.shape[:2]; A, B = edges(a, cv2, np), edges(b, cv2, np); yy, xx = np.mgrid[0:H, 0:W].astype('float32'); sx = np.zeros((H, W), 'float32'); sy = sx.copy(); sw = sx + 1e-6; most = 0
     for cy in np.linspace(T / 3, H - T / 3, 5):
         for cx in np.linspace(T / 2, W - T / 2, 8):
@@ -153,7 +154,7 @@ def settle(a, b, cv2, np, T=420, to=None):  # b moved onto a, window by window, 
                 M = np.eye(2, 3, dtype='float32'); was = float(np.corrcoef(p.ravel(), q.ravel())[0, 1])
                 try:
                     cc, M = cv2.findTransformECC(p, q, M, cv2.MOTION_TRANSLATION, (cv2.TERM_CRITERIA_EPS | cv2.TERM_CRITERIA_COUNT, 200, 1e-5), None, 5)
-                    if cc > was + .01 and math.hypot(M[0, 2], M[1, 2]) < 32: dx, dy = M[0, 2], M[1, 2]
+                    if cc > was + .01 and math.hypot(M[0, 2], M[1, 2]) < far: dx, dy = M[0, 2], M[1, 2]
                 except cv2.error: pass
             g = np.exp(-((xx - cx) ** 2 + (yy - cy) ** 2) / (2 * 110 ** 2)); sx += g * dx; sy += g * dy; sw += g; most = max(most, math.hypot(dx, dy))
     return pull(b, xx + sx / sw, yy + sy / sw, cv2, np, to), most
@@ -164,7 +165,7 @@ def join(cond, parts, out, *seeds):
     for v, (seed, use) in PICK.items():
         src = dirs[str(seed)]; rows += [r for r in json.load(open(f'{src}/rows.json')) if r['v'] == v]; model = cv2.imread(f'{cond}/{v}.png'); pic, most = settle(model, cv2.imread(f'{src}/full/{v}.png'), cv2, np, to=TOWARDS.get(v)); pic = match(pic, model, cv2, np).astype('float32')[dy:H - dy, dx:W - dx]; print(f'{v}: settled by up to {most:.0f} px')
         for n, s2, part, *how in use:
-            x0, y0, x1, y1 = crop_of(DETAIL[v][n][0], W, H); a = cv2.imread(f'{parts}/{v}-{n}-model.png'); b, most = settle(a, cv2.imread(f'{parts}/{v}-{n}-s{s2}.png'), cv2, np); w, h = x1 - x0, y1 - y0; b = match(b, a, cv2, np, a.shape[1] / w)
+            x0, y0, x1, y1 = crop_of(DETAIL[v][n][0], W, H); a = cv2.imread(f'{parts}/{v}-{n}-model.png'); b, most = settle(a, cv2.imread(f'{parts}/{v}-{n}-s{s2}.png'), cv2, np, far=6 if 'flat' in how else 32); w, h = x1 - x0, y1 - y0; b = match(b, a, cv2, np, a.shape[1] / w)
             b = cv2.resize(b, (w, h), interpolation=cv2.INTER_AREA).astype('float32'); full = cv2.copyMakeBorder(pic, dy, dy, dx, dx, cv2.BORDER_REFLECT_101); old = full[y0:y1, x0:x1]
             if part: u = crop_of(part, W, H); l, t, r, d = [max(0, u[0] - x0), max(0, u[1] - y0), min(w, u[2] - x0), min(h, u[3] - y0)]
             else: l, t, r, d = 0, 0, w, h
@@ -172,8 +173,11 @@ def join(cond, parts, out, *seeds):
             m = (up(Y - t) if y0 + t > dy else up(Y - t + rim)) * (up(d - Y) if y0 + d < H - dy else 1); m = m[:, None] * ((up(X - l) if x0 + l > dx else up(X - l + rim)) * (up(r - X) if x0 + r < W - dx else 1))[None, :]
             ring = ((m < .95) & (m > .02)).astype('float32'); sig = max(12, min(r - l, d - t) / 4); soft = lambda a: cv2.GaussianBlur(a, (0, 0), sig)  # the difference at the rim is carried softly inwards, so no step shows
             diff = np.clip(cv2.GaussianBlur(old, (0, 0), 4) - cv2.GaussianBlur(b, (0, 0), 4), -36, 36); b = np.clip(b + np.dstack([soft(diff[..., i] * ring) for i in range(3)]) / (soft(ring) + 1e-3)[..., None], 0, 255)
-            if how: M8 = np.zeros((h, w), 'uint8'); M8[t:d, l:r] = 255; u8 = lambda a: np.clip(a, 0, 255).astype('uint8'); b = cv2.seamlessClone(u8(b), u8(old), M8, ((l + r) // 2, (t + d) // 2), cv2.NORMAL_CLONE).astype('float32'); m[:] = 1  # only the drawing of the part, in the colours around it
+            if 'clone' in how: M8 = np.zeros((h, w), 'uint8'); M8[t:d, l:r] = 255; u8 = lambda a: np.clip(a, 0, 255).astype('uint8'); b = cv2.seamlessClone(u8(b), u8(old), M8, ((l + r) // 2, (t + d) // 2), cv2.NORMAL_CLONE).astype('float32'); m[:] = 1  # only the drawing of the part, in the colours around it
             full[y0:y1, x0:x1] = b * m[..., None] + old * (1 - m[..., None]); pic = full[dy:H - dy, dx:W - dx]; print(f'   part {n}: settled by up to {most:.0f} px')
+        for box in LINES.get(v, []):
+            full = np.clip(cv2.copyMakeBorder(pic, dy, dy, dx, dx, cv2.BORDER_REFLECT_101), 0, 255).astype('uint8'); x0, y0, x1, y1 = [round(q * z + o) for q, z, o in zip(box, (W - 2 * dx, H - 2 * dy) * 2, (dx, dy) * 2)]
+            x0, x1, y0, y1 = x0 - x0 % 2, x1 - x1 % 2, y0 - y0 % 2, y1 - y1 % 2; m = np.zeros((H, W), 'uint8'); m[y0:y1, x0:x1] = 255; pic = cv2.seamlessClone(cv2.morphologyEx(model, cv2.MORPH_OPEN, np.ones((7, 7), 'uint8')), full, m, ((x0 + x1) // 2, (y0 + y1) // 2), cv2.NORMAL_CLONE)[dy:H - dy, dx:W - dx]
         for box in SCREENS.get(v, []):  # a television that is off shows no second room: the model's own plain dark screen
             x0, y0, x1, y1 = crop_of(box, W, H); g = cv2.cvtColor(model[y0:y1, x0:x1], cv2.COLOR_BGR2GRAY); n, lab, st, _ = cv2.connectedComponentsWithStats((g < 70).astype('uint8')); k = 1 + int(np.argmax(st[1:, 4])); hull = cv2.convexHull(cv2.findNonZero((lab == k).astype('uint8'))); m = np.zeros(g.shape, 'uint8'); cv2.fillConvexPoly(m, hull, 1)
             m = cv2.GaussianBlur(cv2.erode(m, np.ones((5, 5))).astype('float32'), (0, 0), 1.2)[..., None]; full = cv2.copyMakeBorder(pic, dy, dy, dx, dx, cv2.BORDER_REFLECT_101).astype('float32'); full[y0:y1, x0:x1] = model[y0:y1, x0:x1].astype('float32') * .8 * m + full[y0:y1, x0:x1] * (1 - m); pic = full[dy:H - dy, dx:W - dx]
