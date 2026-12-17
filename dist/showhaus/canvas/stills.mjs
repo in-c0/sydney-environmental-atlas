@@ -15,18 +15,19 @@ export function stillFor(s, list, { w, h, fov }) {
 export function createStills({ after, base, reduced, onChange }) {
   const el = Object.assign(new Image(), { id: 'still', alt: '', draggable: false }); el.setAttribute('aria-hidden', 'true'); el.style.opacity = 0; after.after(el);
   let list = null, how = '', slug = null, src = null, on = false, bad = new Map(), timer = 0, anim = null;
-  const fade = (to, ms) => { const from = +getComputedStyle(el).opacity; anim?.cancel(); anim = null; el.style.opacity = to; if (ms && !reduced()) anim = el.animate([{ opacity: from }, { opacity: to }], { duration: ms, easing: 'cubic-bezier(.22,.8,.36,1)' }); };
-  let shape = null; const size = () => Object.assign(el.style, { width: shape.w + 'px', height: shape.h + 'px' }); // the size belongs to the picture in the element, so it waits for a new one
-  const hide = () => { clearTimeout(timer); timer = 0; if (on) { on = false; fade(0, 120); onChange(false); } };
+  const fade = (to, ms, easing) => { const from = +getComputedStyle(el).opacity; anim?.cancel(); anim = null; el.style.opacity = to; if (ms && !reduced()) anim = el.animate([{ opacity: from }, { opacity: to }], { duration: ms, easing }); };
+  let shape = null, at = null, now = null; const size = () => Object.assign(el.style, { width: shape.w + 'px', height: shape.h + 'px' }); // the size belongs to the picture in the element, so it waits for a new one
+  let going = false; const gone = () => { if (going) { going = false; onChange(false); } }; // the label says AI picture for as long as any of it can be seen
+  const hide = cut => { clearTimeout(timer); timer = 0; if (on) { on = false; going = true; fade(0, cut ? 0 : 120, 'cubic-bezier(.22,.8,.36,1)'); if (anim) anim.onfinish = gone; else gone(); } else if (cut && going) { fade(0, 0); gone(); } };
   return {
     el, get on() { return on; }, get how() { return how; }, get any() { return !!list?.length; },
-    async load(id) { hide(); slug = id; list = null; src = null; how = ''; bad.clear(); try { const j = await fetch(`${base}${id}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }); if (slug === id) { list = j.pictures; how = j.how; } } catch { /* no pictures: the 3D home is enough */ } },
-    sync(s, { w, h, fov, still }) { // still: nothing is moving and the person wants pictures
-      const p = still && slug === s.sceneId ? stillFor(s, list, { w, h, fov }) : null; if (!p || performance.now() - (bad.get(p.src) ?? -1e9) < 8000) return hide(); // after a failed request it tries again, but not at once
-      shape = p; if (p.src === src && (on || timer)) { if (on) size(); return; }
-      hide(); src = p.src; const mine = p.src; timer = setTimeout(async () => { // a short rest first, so passing through a view does not flash a picture
+    async load(id) { hide(true); slug = id; list = null; src = null; how = ''; bad.clear(); try { const j = await fetch(`${base}${id}.json`).then(r => { if (!r.ok) throw 0; return r.json(); }); if (slug === id) { list = j.pictures; how = j.how; } } catch { /* no pictures: the 3D home is enough */ } },
+    sync(s, { w, h, fov, still, pose }) { // still: nothing is moving and the person wants pictures. Once the camera moves the picture is gone in the same frame; it fades only over an unmoved view
+      const moving = !pose || !at || !near(pose, at); const p = still && slug === s.sceneId ? stillFor(s, list, { w, h, fov }) : null; if (!p || performance.now() - (bad.get(p.src) ?? -1e9) < 8000) return hide(moving); // after a failed request it tries again, but not at once
+      shape = p; now = pose; if (p.src === src && (on || timer)) { if (on) size(); return; }
+      hide(true); src = p.src; const mine = p.src; timer = setTimeout(async () => { // a short rest first, so passing through a view does not flash a picture
         const url = base + mine; if (el.getAttribute('src') !== url) { anim?.cancel(); el.style.opacity = 0; el.src = url; } size(); try { await el.decode(); } catch { if (src === mine) { el.removeAttribute('src'); bad.set(mine, performance.now()); timer = 0; setTimeout(() => { if (src === mine && !on) onChange(false); }, 8100); } return; }
-        if (src !== mine || !timer) return; timer = 0; on = true; fade(1, 420); onChange(true); }, 180);
+        if (src !== mine || !timer) return; timer = 0; on = true; going = false; at = { ...now }; fade(1, 420, 'cubic-bezier(.4,0,.2,1)'); onChange(true); }, 180);
     },
   };
 }

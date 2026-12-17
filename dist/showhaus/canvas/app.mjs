@@ -35,7 +35,7 @@ city.addEventListener('click', e => { if (e.target.closest('.maplibregl-ctrl-att
 let wantShow = false;
 // A photograph of the room view, once nothing moves. Any movement or change brings the 3D home back first.
 const stills = createStills({ after: canvas, base: './stills/', reduced, onChange: v => { ui.still = v; if (!inRefresh) refresh(); } }); let inRefresh = false;
-function syncStill() { if (!store) return; inRefresh = true; stills.sync(S(), { w: innerWidth, h: innerHeight, fov: home?.pose?.fov || 64, still: !!home && homeState === 'ready' && ui.stills && ui.baked && !home.moving && !ui.playing && !ui.manip && !held.size }); inRefresh = false; ui.hasStills = stills.any; ui.how = stills.how; }
+function syncStill() { if (!store) return; inRefresh = true; stills.sync(S(), { w: innerWidth, h: innerHeight, fov: home?.pose?.fov || 64, still: !!home && homeState === 'ready' && ui.stills && ui.baked && !home.moving && !ui.playing && !ui.manip && !held.size, pose: home?.pose }); inRefresh = false; ui.hasStills = stills.any; ui.how = stills.how; }
 function light() { // which lighting, and whether the ceiling is open
   if (!home) return; const s = S(), high = home.pose && home.pose.p.y > 2.4, above = s.cam.kind === 'above' || (home.moving && high); wantShow = home.moving && high;
   home.show(lighting(ui.playing ? { ...s, cam: { ...s.cam, kind: 'walk' } } : above ? { ...s, cam: { ...s.cam, kind: 'above' } } : s), above && !ui.playing);

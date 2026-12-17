@@ -1,1 +1,11 @@
-{"how":"","pictures":[]}
+{
+ "how": "Made on a computer of ours with the open image model FLUX.2 klein, from the stored 3D picture at this exact camera, then checked against it.",
+ "pictures": [
+  {
+   "view": "Family from the hall",
+   "src": "buildtec-avalon/5-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  }
+ ]
+}
