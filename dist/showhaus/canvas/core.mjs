@@ -68,7 +68,7 @@ export function createProject(slug, plan) {
 
 // ---- untrusted input (share links, stored files) -> a valid project, or null
 export function cleanItem(i, plan) {
-  if (!i || typeof i !== 'object' || !CATALOGUE[i.t] || !ITEM_ID.test(i.id)) return null;
+  if (!i || typeof i !== 'object' || !Object.hasOwn(CATALOGUE, i.t) || !ITEM_ID.test(i.id)) return null;
   const fixed = !!CATALOGUE[i.t].fixed;
   if (fixed) { const own = planItems(plan).find(p => p.id === i.id && p.t === i.t); return own || null; } // built-ins come from the plan, never from a link
   const x = num(i.x, -50, 80), y = num(i.y, -50, 80), w = num(i.w, 0.1, 6), d = num(i.d, 0.1, 6), h = num(i.h, 0.01, 3);
@@ -90,7 +90,7 @@ export function cleanProject(raw, plan) {
   const base = createProject(plan.slug, plan), d = raw.doc || {}, seen = new Set(), arr = v => Array.isArray(v) ? v : [];
   const items = arr(d.items).slice(0, MAX_ITEMS).map(i => cleanItem(i, plan)).filter(i => i && !seen.has(i.id) && seen.add(i.id));
   for (const p of planItems(plan)) if (p.fixed && !seen.has(p.id)) items.push(p);
-  const shots = arr(d.shots).slice(0, 24).map((s, k) => { const pose = cleanWalk(s?.pose, null); return pose && { id: 's' + k, name: text(s.name, 30) || `Shot ${k + 1}`, pose, move: MOVES[s.move] ? s.move : 'hold', secs: num(s.secs, 1, 12, 1) ?? 4 }; }).filter(Boolean);
+  const shots = arr(d.shots).slice(0, 24).map((s, k) => { const pose = cleanWalk(s?.pose, null); return pose && { id: 's' + k, name: text(s.name, 30) || `Shot ${k + 1}`, pose, move: Object.hasOwn(MOVES, s.move) ? s.move : 'hold', secs: num(s.secs, 1, 12, 1) ?? 4 }; }).filter(Boolean);
   const measures = arr(d.measures).slice(0, 20).map((m, k) => { const a = pt3(m?.a), b = pt3(m?.b); return a && b && !a.includes(null) && !b.includes(null) ? { id: 'm' + k, a, b, est: m.est !== false } : null; }).filter(Boolean);
   const area = arr(d.area).slice(0, 40).map(ll).filter(Boolean);
   const pick = (v, list, fb) => list.includes(v) ? v : fb;
@@ -127,7 +127,6 @@ export function bakedReason(s) {
   const now = s.doc.items.map(({ id, x, y, r, w, d, h, color }) => ({ id, x, y, r, w, d, h, color })), was = planItems(s.plan).map(({ id, x, y, r, w, d, h, color }) => ({ id, x, y, r, w, d, h, color }));
   if (!same(now, was)) return 'The furniture has changed, so the stored light no longer matches the room.';
   if (s.doc.floor !== (s.plan.finishes?.floor || 'oak')) return 'The floor has changed, so the stored light no longer matches the room.';
-  if (s.cam.kind === 'above') return 'The view from above opens the ceiling, which the stored light was made with.';
   return null;
 }
 export const lighting = s => s.doc.light.kind === 'baked' && !bakedReason(s) ? 'baked' : 'live';
@@ -177,7 +176,8 @@ export function createStore(initial) {
     undo() { const p = past.pop(); if (!p) return null; future.push({ label: p.label, doc: s.doc }); s = fix({ ...s, doc: p.doc }); tell('doc'); return p.label; },
     redo() { const p = future.pop(); if (!p) return null; past.push({ label: p.label, doc: s.doc }); s = fix({ ...s, doc: p.doc }); tell('doc'); return p.label; },
     canUndo: () => past.length ? past.at(-1).label : null, canRedo: () => future.length ? future.at(-1).label : null,
-    replace(next) { s = next; past = []; future = []; tell('replace'); },
+    history: () => ({ past: [...past], future: [...future] }),
+    replace(next, h) { s = next; past = [...(h?.past || [])]; future = [...(h?.future || [])]; tell('replace'); },
   };
   function fix(n) { return { ...n, selected: n.doc.items.some(i => i.id === n.selected) ? n.selected : null, shot: n.doc.shots.some(x => x.id === n.shot) ? n.shot : n.doc.shots[0]?.id || null }; }
 }

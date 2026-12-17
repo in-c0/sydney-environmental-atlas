@@ -15,7 +15,7 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
   let dirty = true, W = 1, H = 1, disposed = false;
 
   // ---- baked light
-  const baked = new THREE.Group(); scene.add(baked); let nav = null, bakedReady = false;
+  const baked = new THREE.Group(), lids = new THREE.Group(); scene.add(baked, lids); let nav = null, bakedReady = false;
   async function loadBaked() {
     const src = await fetch(base + 'room.js').then(r => { if (!r.ok) throw new Error('scene ' + r.status); return r.text(); });
     const R = JSON.parse(src.slice(src.indexOf('=') + 1).trim().replace(/;$/, '')); // the file is `window.ROOM={json}`; read as data, never run
@@ -26,9 +26,14 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
       geo.setAttribute('position', new THREE.InterleavedBufferAttribute(ib, 3, 0)); geo.setAttribute('uv', new THREE.InterleavedBufferAttribute(ib, 2, 3));
       const tex = await new THREE.TextureLoader().loadAsync(base + G.atlas);
       tex.flipY = true; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 8;
-      baked.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }))); onProgress(++done / names.length);
+      // Ceilings (and the top of the sky box) go into their own mesh, so the view from above can lift them off and keep the stored light on everything else.
+      const pos = geo.getAttribute('position'), keep = [], lid = [];
+      for (let i = 0; i < pos.count; i += 3) { const [a, b, c] = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(pos, i + k)), low = Math.min(a.y, b.y, c.y), n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
+        ((g === 'ARCH' && low > 2.3 && Math.abs(n.y) > 0.5) || (g === 'ENV' && low > 29) ? lid : keep).push(i, i + 1, i + 2); }
+      const lidGeo = new THREE.BufferGeometry(); for (const k of ['position', 'uv']) lidGeo.setAttribute(k, geo.getAttribute(k)); geo.setIndex(keep); lidGeo.setIndex(lid);
+      baked.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }))); if (lid.length) { const m = new THREE.Mesh(lidGeo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); lids.add(m); } onProgress(++done / names.length);
     }));
-    bakedReady = true; dirty = true;
+    bakedReady = true; dirty = true; drawn = null; // the first picture is not a change of light
   }
 
   // ---- live light. Rebuilt only when the floor changes.
@@ -59,15 +64,12 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
     dirty = true; return { elevation: p.elevation, azimuth: p.azimuth, lamps: lamps.length };
   }
 
-  // ---- selection: edges of the piece's real size, no glow
-  const selMat = new THREE.LineBasicMaterial({ color: '#a9d5ba' }), selGhost = new THREE.LineBasicMaterial({ color: '#a9d5ba', transparent: true, opacity: 0.35, depthTest: false });
+  // ---- selection: a ring on the floor here; the outline of the piece is drawn by the app over the picture, where it can have a dark casing
   const footMat = new THREE.MeshBasicMaterial({ color: '#a9d5ba', transparent: true, opacity: 0.9, side: THREE.DoubleSide }); const sel = new THREE.Group(); scene.add(sel);
   function setSelected(it, clash) {
     free(sel); sel.clear(); dirty = true; if (!it) return;
-    const c = clash ? '#ffb4a2' : '#a9d5ba'; selMat.color.set(c); selGhost.color.set(c); footMat.color.set(c);
-    const turned = it.r % 180 !== 0, w = turned ? it.d : it.w, d = turned ? it.w : it.d, h = Math.max(it.h || CATALOGUE[it.t].h, 0.02);
-    const edges = new THREE.EdgesGeometry(new THREE.BoxGeometry(w + 0.03, h + 0.02, d + 0.03));
-    for (const m of [selGhost, selMat]) { const l = new THREE.LineSegments(edges, m); l.position.set(it.x, h / 2 + 0.01, -it.y); l.renderOrder = 5; sel.add(l); }
+    const c = clash ? '#ffb4a2' : '#a9d5ba'; footMat.color.set(c);
+    const turned = it.r % 180 !== 0, w = turned ? it.d : it.w, d = turned ? it.w : it.d;
     const t = 0.03, ow = w + 0.14, od = d + 0.14, shape = new THREE.Shape([[-ow / 2, -od / 2], [ow / 2, -od / 2], [ow / 2, od / 2], [-ow / 2, od / 2]].map(p => new THREE.Vector2(...p)));
     shape.holes.push(new THREE.Path([[-ow / 2 + t, -od / 2 + t], [-ow / 2 + t, od / 2 - t], [ow / 2 - t, od / 2 - t], [ow / 2 - t, -od / 2 + t]].map(p => new THREE.Vector2(...p))));
     const foot = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), footMat); foot.position.set(it.x, 0.014, -it.y); sel.add(foot);
@@ -116,16 +118,31 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
     return [a3, b3].map(v => { v.applyMatrix4(camera.projectionMatrix); return [(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]; });
   }
 
-  let mode = 'live', above = false; const frames = []; let onDraw = null, active = true;
-  function show(kind, isAbove) { mode = kind; above = isAbove; const b = kind === 'baked' && bakedReady; baked.visible = seam.visible = b; if (room) { room.root.visible = !b; room.ceiling.visible = !isAbove; } if (b) scene.background.copy(SKY); dirty = true; return b ? 'baked' : 'live'; }
+  // The edges of a piece's box that face the camera, as screen segments.
+  function outline(it) {
+    const turned = it.r % 180 !== 0, w = (turned ? it.d : it.w) / 2 + 0.015, d = (turned ? it.w : it.d) / 2 + 0.015, h = Math.max(it.h || CATALOGUE[it.t].h, 0.02) + 0.01, c = camera.position, e = [c.x, -c.z, c.y];
+    const lo = [it.x - w, it.y - d, 0.005], hi = [it.x + w, it.y + d, h], sees = [0, 1, 2].map(k => [e[k] < lo[k], e[k] > hi[k]]), out = [];
+    for (let k = 0; k < 3; k++) { const [i, j] = [0, 1, 2].filter(v => v !== k); for (const p of [0, 1]) for (const q of [0, 1]) if (sees[i][p] || sees[j][q]) { const a = [], b = []; a[k] = lo[k]; b[k] = hi[k]; a[i] = b[i] = p ? hi[i] : lo[i]; a[j] = b[j] = q ? hi[j] : lo[j]; const s = project(a, b); if (s) out.push(s); } }
+    return out;
+  }
+
+  let mode = 'live', above = false; const frames = []; let onDraw = null, onSwap = null, active = true;
+  // The ceiling fades in 200 ms. A change of lighting model dissolves over 200 ms: the last picture is held on top and fades, so nothing jumps.
+  const lid = { v: 1, to: 1, t: 0 }; let drawn = null;
+  function show(kind, isAbove, quick) { mode = kind; above = isAbove; const b = kind === 'baked' && bakedReady; if (drawn != null && drawn !== b && !quick) onSwap?.(); drawn = b; const to = isAbove ? 0 : 1; if (to !== lid.to) { lid.to = to; lid.t = performance.now(); } baked.visible = seam.visible = b; lids.visible = b; if (quick) lid.v = lid.to; setLid(); if (room) { room.root.visible = !b; } if (b) scene.background.copy(SKY); dirty = true; return b ? 'baked' : 'live'; }
+  function setLid() { for (const m of [...lids.children, ...(room ? [room.ceiling] : [])]) m.traverse(o => { if (!o.material) return; for (const q of [o.material].flat()) { if (q.transparent !== lid.v < 1) { q.transparent = lid.v < 1; q.needsUpdate = true; } q.opacity = lid.v; q.depthWrite = lid.v === 1; } o.visible = lid.v > 0; }); dirty = true; }
   function resize(w, h) { W = w; H = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true; }
   function tick(now) {
     if (disposed || !active) return; 
     if (glide) { const k = Math.min(1, (now - glide.t0) / glide.ms), e = bez(Math.max(0, k), 0.45, 0.05, 0.25, 1), f = glide.from, t = glide.to; put({ p: f.p.clone().lerp(t.p, e), yaw: f.yaw + (t.yaw - f.yaw) * e, pitch: f.pitch + (t.pitch - f.pitch) * e, fov: f.fov + (t.fov - f.fov) * e }); if (k >= 1) { put(glide.end); glide = null; } }
+    if (lid.v !== lid.to) { const step = (now - lid.t) / 200; lid.t = now; lid.v = lid.to ? Math.min(1, lid.v + step) : Math.max(0, lid.v - step); setLid(); }
     if (!dirty) return; dirty = false; renderer.render(scene, camera); frames.push(now); if (frames.length > 240) frames.shift(); onDraw?.();
   }
   renderer.setAnimationLoop(tick);
-  return { loadBaked, setDoc, setSelected, setCamera, canStand, nearestStand, pick, sees, floorAt, project, show, resize, canvas,
-    get bakedReady() { return bakedReady; }, get moving() { return !!glide; }, get pose() { return cur; }, set onDraw(f) { onDraw = f; }, setActive(v) { active = v; if (v) dirty = true; }, redraw() { dirty = true; },
-    frames, info: () => ({ ...renderer.info.memory, calls: renderer.info.render.calls }), dispose() { disposed = true; renderer.setAnimationLoop(null); renderer.dispose(); } };
+  return { loadBaked, setDoc, setSelected, setCamera, canStand, nearestStand, pick, sees, floorAt, project, outline, show, resize, canvas,
+    get bakedReady() { return bakedReady; }, get moving() { return !!glide; }, get pose() { return cur; }, set onDraw(f) { onDraw = f; }, set onSwap(f) { onSwap = f; }, draw() { renderer.render(scene, camera); }, setActive(v) { active = v; if (v) dirty = true; }, redraw() { dirty = true; },
+    frames, info: () => ({ ...renderer.info.memory, calls: renderer.info.render.calls }), dispose() { // everything this home put on the graphics card goes with it
+      disposed = true; renderer.setAnimationLoop(null);
+      scene.traverse(o => { o.geometry?.dispose(); for (const m of [o.material].flat()) if (m) { for (const v of Object.values(m)) if (v?.isTexture) v.dispose(); m.dispose(); } o.shadow?.dispose?.(); });
+      renderer.dispose(); renderer.forceContextLoss(); } };
 }

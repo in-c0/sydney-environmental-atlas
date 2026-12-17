@@ -7,13 +7,13 @@ const $ = id => document.getElementById(id);
 export const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function h(tag, props, ...kids) {
   const e = document.createElement(tag);
-  for (const [k, v] of Object.entries(props || {})) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'html') e.innerHTML = v; else if (k === 'value') e.value = v; else e.setAttribute(k, v === true ? '' : v); }
+  for (const [k, v] of Object.entries(props || {})) { if (v == null || v === false) continue; if (k.startsWith('on')) e.addEventListener(k.slice(2), v); else if (k === 'html') e.innerHTML = v; else if (k === 'value') { e.value = v; if (tag === 'input') e.setAttribute('value', v); } else e.setAttribute(k, v === true ? '' : v); }
   e.append(...kids.flat().filter(k => k != null && k !== false)); return e;
 }
 export const tag = (id, words) => h('span', { class: `tag s-${id}`, html: badge(id) + `<span>${esc(words || { measured: 'Measured', reconstructed: 'Reconstructed', imagined: 'Imagined' }[id])}</span>` });
 
 // Left/Right/Up/Down inside a group, one Tab stop for the group.
-function rove(el, sel = 'button') {
+export function rove(el, sel = 'button') {
   el.addEventListener('keydown', e => {
     const d = { ArrowDown: 1, ArrowRight: 1, ArrowUp: -1, ArrowLeft: -1, Home: -99, End: 99 }[e.key]; if (!d || e.metaKey || e.ctrlKey || e.altKey) return;
     const b = [...el.querySelectorAll(sel)], i = b.indexOf(document.activeElement); if (i < 0) return; e.preventDefault(); e.stopPropagation();
@@ -22,7 +22,7 @@ function rove(el, sel = 'button') {
 }
 
 export function createShell({ on, panelFor }) {
-  const app = $('app'), panel = $('panel'); let lastMode = null, railKey = {}, opener = null, shown = null, closeT = 0, toastT = 0;
+  const app = $('app'), panel = $('panel'); let lastMode = null, railKey = {}, opener = null, shown = null, closeT = 0, toastT = 0, quietT = 0, about = '';
 
   // ---- mode switch
   const seg = h('div', { class: 'seg glass', role: 'radiogroup', 'aria-label': 'Mode' }, MODE_IDS.map(m => h('button', { type: 'button', role: 'radio', 'data-mode': m, onclick: () => on.mode(m) }, MODES[m].label)));
@@ -36,18 +36,21 @@ export function createShell({ on, panelFor }) {
 
   // ---- rails
   for (const side of ['left', 'right']) { const r = $(side); r.setAttribute('role', 'toolbar'); r.setAttribute('aria-orientation', 'vertical'); r.setAttribute('aria-label', side === 'left' ? 'Tools' : 'Adjust'); rove(r); }
-  const itemsFor = (s, side) => { const base = MODES[s.mode][side]; return side === 'right' && s.selected && MODES[s.mode].world === 'home' && s.mode !== 'furnish' ? [['properties', 'Selected piece', 'panel'], ...base] : base; };
+  const itemsFor = (s, side) => { const base = MODES[s.mode][side]; return side === 'right' && s.selected && MODES[s.mode].world === 'home' && s.mode !== 'furnish' ? [...base, ['properties', 'Selected piece', 'panel']] : base; };
   function rail(side, s, ui) {
     const el = $(side), items = itemsFor(s, side), key = s.mode + items.map(i => i[0]).join();
     if (railKey[side] !== key) {
+      const was = [...el.querySelectorAll(':scope > button')].map(b => ({ id: b.dataset.id, y: b.offsetTop, svg: b.querySelector('svg')?.outerHTML || '' }));
       const had = el.contains(document.activeElement) ? document.activeElement.dataset.id : null;
       el.replaceChildren(...items.map(([id, label, kind, off], i) => h('button', { type: 'button', 'data-id': id, tabindex: i ? -1 : 0, class: off ? 'offb' : null, 'aria-label': off ? `${label}, not available yet` : label, onclick: e => { opener = e.currentTarget; on.tool(id, kind, side, e.detail === 0); } })));
-      el.classList.remove('swap'); if (lastMode && lastMode !== s.mode) { void el.offsetWidth; el.classList.add('swap'); } railKey[side] = key;
+      el.classList.remove('swap'); if (lastMode && lastMode !== s.mode) { void el.offsetWidth; el.classList.add('swap'); // tools both modes have stay still; the others cross over
+        for (const b of el.children) b.classList.toggle('new', !was.some(w => w.id === b.dataset.id && w.y === b.offsetTop));
+        const g = h('div', { class: 'ghost', 'aria-hidden': 'true' }, was.filter(w => ![...el.children].some(b => b.dataset.id === w.id && b.offsetTop === w.y)).map(w => h('span', { style: `top:${w.y}px`, html: w.svg }))); el.append(g); setTimeout(() => g.remove(), 70); } railKey[side] = key;
       if (had) (el.querySelector(`[data-id=${had}]`) || el.firstChild)?.focus();
     }
-    for (const b of el.children) {
+    for (const b of el.querySelectorAll(':scope > button')) {
       const [id, label, kind, off] = items.find(i => i[0] === b.dataset.id), isPanel = ui.panel === id, isTool = kind !== 'panel' && s.tools[s.mode] === id, lit = isPanel || isTool;
-      b.classList.toggle('on', lit); if (kind === 'panel') { b.setAttribute('aria-expanded', String(isPanel)); b.setAttribute('aria-controls', 'panel'); } else b.setAttribute('aria-pressed', String(isTool));
+      b.classList.toggle('on', lit); b.classList.toggle('pan', isPanel && !isTool && side === 'left'); if (kind === 'panel') { b.setAttribute('aria-expanded', String(isPanel)); b.setAttribute('aria-controls', 'panel'); } else b.setAttribute('aria-pressed', String(isTool));
       const html = icon(id, lit) + (off ? '<i></i>' : '') + `<span class="nm" aria-hidden="true">${esc(label)}</span>`; if (b._h !== html) { b.innerHTML = html; b._h = html; }
     }
   }
@@ -59,18 +62,21 @@ export function createShell({ on, panelFor }) {
     if (id) {
       const p = panelFor(id), side = ui.side; panel.hidden = false;
       if (shown !== id || force) {
-        const act = document.activeElement, key = shown === id && panel.contains(act) ? act.dataset.k : null, caret = key && 'selectionStart' in act ? [act.selectionStart, act.selectionEnd] : null, top = shown === id ? panel.querySelector('#body')?.scrollTop || 0 : 0;
+        const act = document.activeElement, key = shown === id && panel.contains(act) ? act.dataset.k : null, caret = key && 'selectionStart' in act ? [act.selectionStart, act.selectionEnd] : null, top = shown === id ? panel.querySelector('#body')?.scrollTop || 0 : 0, subject = `${id} ${s.sceneId} ${id === 'dimensions' ? s.selected : id === 'edit' ? s.shot : ''}`;
+        // what the person has typed but not sent survives a redraw of the same panel
+        const typed = subject === about ? [...panel.querySelectorAll('form input')].filter(i => i.value !== (i.getAttribute('value') || '')).map(i => [i.dataset.k, i.value]) : []; about = subject;
         if (shown !== id && panel.dataset.side !== side) { panel.style.transition = 'none'; panel.classList.remove('open'); panel.dataset.side = side; void panel.offsetWidth; panel.style.transition = ''; }
         const body = h('div', { id: 'body' }, p.body);
-        panel.replaceChildren(h('header', null, h('h2', { id: 'panelTitle', tabindex: -1 }, p.title), h('button', { type: 'button', class: 'ib', 'data-k': 'close', 'aria-label': 'Close panel', html: icon('close'), onclick: () => closePanel() })), body);
-        body.scrollTop = top; if (key) { const n = panel.querySelector(`[data-k="${CSS.escape(key)}"]`) || $('panelTitle'); n.focus({ preventScroll: true }); if (caret && n.type === 'text') try { n.setSelectionRange(...caret); } catch { /* not a text field */ } }
+        panel.replaceChildren(h('header', null, h('h2', { id: 'panelTitle', 'data-k': 'title', tabindex: -1 }, p.title), h('button', { type: 'button', class: 'ib', 'data-k': 'close', 'aria-label': 'Close panel', html: icon('close'), onclick: () => closePanel() })), body);
+        for (const [k, v] of typed) { const i = panel.querySelector(`form [data-k="${CSS.escape(k)}"]`); if (i) i.value = v; }
+        body.scrollTop = top; if (key) { const n = panel.querySelector(`[data-k="${CSS.escape(key)}"]`) || $('panelTitle'); n.focus({ preventScroll: true }); if (caret && /^(text|search)$/.test(n.type)) try { n.setSelectionRange(...caret); } catch { /* not a text field */ } }
         if (shown !== id) void panel.offsetWidth; shown = id;
       }
     }
     panel.classList.toggle('open', visible); panel.inert = !visible; app.toggleAttribute('data-panel', false); if (visible) app.setAttribute('data-panel', ui.side);
     if (!id && shown) { shown = null; closeT = setTimeout(() => { if (!shown) { panel.replaceChildren(); panel.hidden = true; } }, 180); }
   }
-  function closePanel() { const back = opener?.isConnected ? opener : document.querySelector(`.rail [data-id="${shown}"]`), inside = panel.contains(document.activeElement); on.close(); if (inside) (back || $('home')).focus(); }
+  function closePanel() { const back = opener?.isConnected ? opener : document.querySelector(`.rail [data-id="${shown}"]`), inside = panel.contains(document.activeElement); app.setAttribute('data-quiet', ''); clearTimeout(quietT); quietT = setTimeout(() => app.removeAttribute('data-quiet'), 460); on.close(); if (inside) (back || $('home')).focus(); }
   panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); closePanel(); } });
 
   // ---- project actions
@@ -84,7 +90,7 @@ export function createShell({ on, panelFor }) {
   giz.addEventListener('pointerdown', e => { g = { x: e.clientX, y: e.clientY, m: 0 }; giz.setPointerCapture(e.pointerId); on.orient('start'); });
   giz.addEventListener('pointermove', e => { if (!g) return; const dx = e.clientX - g.x, dy = e.clientY - g.y; g.m += Math.abs(dx) + Math.abs(dy); g.x = e.clientX; g.y = e.clientY; if (g.m > 5) on.orient('drag', dx, dy); });
   const up = e => { if (!g) return; const tap = g.m <= 5 && e.type === 'pointerup'; g = null; on.orient(tap ? 'tap' : 'end'); }; giz.addEventListener('pointerup', up); giz.addEventListener('pointercancel', up);
-  giz.addEventListener('keydown', e => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (k) { e.preventDefault(); on.orient('key', ...k); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); on.orient('tap'); } });
+  giz.addEventListener('keydown', e => { const k = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (e.key === 'Home') { e.preventDefault(); on.orient('tap'); } else if (k) { e.preventDefault(); on.orient('key', ...k); } else if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); on.orient('tap'); } });
   function gizmo(s, sel) {
     const map = MODES[s.mode].world === 'map', obj = sel && s.mode === 'furnish' && !sel.fixed, yaw = s.cam[s.cam.kind].yaw, deg = map ? (s.map.bearing + 360) % 360 : heading(yaw), small = giz.offsetWidth < 60;
     const dir = [['N', 0], ['E', 90], ['S', 180], ['W', 270]].map(([t, a]) => { const r = (a - deg - 90) * Math.PI / 180, R = small ? 29 : 33; return small && t !== 'N' ? `<line x1="${44 + Math.cos(r) * 30}" y1="${44 + Math.sin(r) * 30}" x2="${44 + Math.cos(r) * 37}" y2="${44 + Math.sin(r) * 37}" stroke="#c3cdc6" stroke-width="3"/>` : `<text x="${44 + Math.cos(r) * R}" y="${44 + Math.sin(r) * R}" class="${t === 'N' ? 'n' : ''}" ${small ? 'style="font-size:22px"' : ''}>${t}</text>`; }).join('');
@@ -92,7 +98,7 @@ export function createShell({ on, panelFor }) {
     if (obj) { const k = 30 / Math.max(sel.w, sel.d), w = sel.w * k, d = sel.d * k; mid = `<g transform="rotate(${-deg - sel.r} 44 44)"><rect x="${44 - w / 2}" y="${44 - d / 2}" width="${w}" height="${d}" fill="#a9d5ba" fill-opacity=".28" stroke="#a9d5ba" stroke-width="2"/><path d="M${44 - 4} ${44 - d / 2 - 2}h8l-4-5z" fill="#a9d5ba"/></g>`; }
     else { const ry = Math.max(2.5, Math.min(17, 17 * Math.abs(Math.sin(pitch * Math.PI / 180)))); mid = `<ellipse cx="44" cy="44" rx="17" ry="${ry}" fill="none" stroke="#c3cdc6" stroke-width="1.5"/><path d="M44 ${44 - ry - 1} l-5 8h10z" fill="#f5f7f4"/><circle cx="44" cy="44" r="2" fill="#f5f7f4"/>`; }
     giz.innerHTML = `<svg viewBox="0 0 88 88" aria-hidden="true">${dir}${mid}</svg>`;
-    giz.setAttribute('aria-label', obj ? `Turn ${sel.label}` : map ? 'Map direction' : 'View direction, plan north assumed'); giz.setAttribute('aria-valuenow', Math.round(obj ? sel.r : deg) % 360); giz.setAttribute('aria-valuetext', obj ? `Turned ${sel.r} degrees` : `Facing ${facing(deg)}, ${Math.round(deg) % 360} degrees`);
+    giz.setAttribute('aria-label', obj ? `Turn ${sel.label}` : map ? 'Map direction' : 'View direction, plan north assumed'); giz.setAttribute('aria-valuenow', Math.round(obj ? sel.r : deg) % 360); giz.setAttribute('aria-valuetext', obj ? `Turned ${sel.r} degrees` : `Facing ${facing(deg)}, ${Math.round(deg) % 360} degrees, ${map ? `tilted ${Math.round(pitch)} degrees` : Math.abs(pitch) < 1 ? 'level' : `looking ${Math.round(Math.abs(pitch))} degrees ${pitch > 0 ? 'down' : 'up'}`}`);
     const v = map ? (s.map.pitch > 10 ? ['flat', 'See the map flat'] : ['tilt', 'See the map in 3D']) : s.cam.kind === 'walk' ? ['above', 'See from above'] : ['walk', 'Stand in the room']; if (vt.dataset.v !== v[0]) { vt.dataset.v = v[0]; vt.innerHTML = icon(v[0]); vt.setAttribute('aria-label', v[1]); vt.title = v[1]; }
   }
 
@@ -103,7 +109,7 @@ export function createShell({ on, panelFor }) {
   const status = $('status'); status.addEventListener('click', e => { opener = status; on.action('evidence', e.detail === 0); });
   return {
     render(s, ui, force) {
-      app.toggleAttribute('data-manip', !!ui.manip); app.toggleAttribute('data-play', !!ui.playing); app.toggleAttribute('data-names', !!ui.names); app.dataset.mode = s.mode;
+      app.toggleAttribute('data-manip', !!ui.manip); app.toggleAttribute('data-play', !!ui.playing); app.toggleAttribute('data-names', !!(ui.names || ui.hint)); app.dataset.mode = s.mode;
       for (const b of [...seg.children, ...list.children]) { const v = b.dataset.mode === s.mode; b.setAttribute('aria-checked', String(v)); b.tabIndex = v ? 0 : -1; }
       pick.innerHTML = `<span>${MODES[s.mode].label}</span>${icon('chevron')}`; pick.setAttribute('aria-label', `Mode: ${MODES[s.mode].label}`);
       rail('left', s, ui); rail('right', s, ui); drawPanel(s, ui, force);
@@ -112,10 +118,10 @@ export function createShell({ on, panelFor }) {
       const cine = s.mode === 'cinema'; play.hidden = !cine; play.innerHTML = ui.playing ? icon('stop') + 'Stop' : icon('play') + 'Play'; play.setAttribute('aria-disabled', String(!s.doc.shots.length)); bar.hidden = !ui.playing;
       lastMode = s.mode;
     },
-    gizmo, closePanel, get opener() { return opener; },
+    gizmo, closePanel, focusMode() { (seg.offsetWidth ? seg.querySelector('[aria-checked=true]') : pick).focus(); }, get opener() { return opener; },
     time(t, total) { fill.style.transform = `scaleX(${t / total})`; clock.textContent = `${mmss(t)} / ${mmss(total)}`; }, focusPlay: () => play.focus(),
     focusPanel() { $('panelTitle')?.focus({ preventScroll: true }); },
     toast(t, ms = 3200) { const e = $('toast'); if (!t) return e.classList.remove('on'); e.textContent = t; e.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => e.classList.remove('on'), ms); },
-    cover(c) { const e = $('cover'); e.classList.toggle('on', !!c); e.replaceChildren(...(c ? [h('div', null, h('h2', null, c.title), c.text && h('p', { class: 'note' }, c.text), c.progress != null && h('div', { class: 'bar' }, h('i', { style: `transform:scaleX(${Math.max(0.04, c.progress)})` })), c.actions && h('div', { class: 'btns' }, c.actions))] : [])); },
+    cover(c) { const e = $('cover'); e.classList.toggle('on', !!c); app.toggleAttribute('data-cover', !!c); e.replaceChildren(...(c ? [h('div', null, h('h2', null, c.title), c.text && h('p', { class: 'note' }, c.text), c.progress != null && h('div', { class: 'bar' }, h('i', { style: `transform:scaleX(${Math.max(0.04, c.progress)})` })), c.actions && h('div', { class: 'btns' }, c.actions))] : [])); },
   };
 }

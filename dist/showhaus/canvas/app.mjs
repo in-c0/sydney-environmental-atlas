@@ -6,26 +6,31 @@ import { createPanels } from './panels.mjs';
 import { createHomeWorld } from './home-world.mjs';
 import { createMapWorld } from './map-world.mjs';
 
-const $ = id => document.getElementById(id), app = $('app'), canvas = $('home'), city = $('city'), marks = $('marks');
+const $ = id => document.getElementById(id), app = $('app'), city = $('city'), marks = $('marks');
 const reduced = () => matchMedia('(prefers-reduced-motion: reduce)').matches, GLIDE = 560, ms = v => reduced() ? 0 : v;
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), wide = () => innerWidth >= 1000 && innerHeight >= 480;
 const read = k => { try { return localStorage.getItem(k); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
-const KEY = 'showhaus.canvas.', kept = new Map(); // kept: homes left during this visit, with their unsaved changes
+const KEY = 'showhaus.canvas.', kept = new Map(); // kept: homes left during this visit, with their unsaved changes and undo steps
+let canvas = $('home');
 
-const ui = { extra: null, panel: null, side: 'left', manip: false, playing: false, names: read(KEY + 'names') === '1', baked: true, sun: null, draft: null, drawing: false, draftArea: [], zones: null,
-  find: { busy: false, error: null, query: null, results: null, searched: 0 }, fact: { busy: false, error: null, data: null }, suburbs: [], formError: null, file: null, link: '', canShare: !!navigator.share,
+const ui = { extra: null, panel: null, side: 'left', manip: false, playing: false, names: read(KEY + 'names') === '1', hint: false, baked: true, sun: null, draft: null, drawing: false, draftArea: [], zones: null,
+  find: { busy: false, error: null, query: null, results: null, searched: 0 }, fact: { busy: false, error: null, data: null }, suburbs: [], formError: null, file: null, saved: 0, seek: 0, link: '', canShare: !!navigator.share,
   canRecord: typeof MediaRecorder !== 'undefined' && !!canvas.captureStream, canUndo: null, canRedo: null, dirty: false };
-let store, shell, home = null, city3 = null, cityState = 'idle', homeState = 'loading', homeError = null, progress = 0, savedDoc = null, panelFocus = null, lookTo = '';
+let store, shell, home = null, city3 = null, cityState = 'idle', homeState = 'loading', homeError = null, progress = 0, savedDoc = null, baseDoc = null, panelFocus = null, lookTo = '';
 const S = () => store.get(), isMap = () => MODES[S().mode].world === 'map', selected = () => S().doc.items.find(i => i.id === S().selected) || null;
 const say = t => { $('say').textContent = ''; requestAnimationFrame(() => { $('say').textContent = t; }); };
 
 // ---------------------------------------------------------------- drawing state onto the screen
 function refresh(force) {
   const s = S(), p = ui.extra || s.panels[s.mode]; ui.panel = p; ui.side = ui.extra ? (ui.extra === 'evidence' ? 'left' : 'right') : sideOf(s.mode, p) || 'right';
-  ui.canUndo = store.canUndo(); ui.canRedo = store.canRedo(); ui.dirty = s.doc !== savedDoc;
+  ui.canUndo = ui.drawing ? (ui.draftArea.length ? 'last corner' : null) : store.canUndo(); ui.canRedo = ui.drawing ? null : store.canRedo(); ui.dirty = s.doc !== savedDoc;
   if (ui.extra === 'share') ui.link = `${location.origin}${location.pathname}?home=${s.sceneId}#s=${encodeShare(s)}`;
+  if (p && !wide()) creditsShut();
   shell.render(s, ui, force); shell.gizmo(s, selected()); canvas.dataset.tool = s.tools[s.mode];
 }
+// On a small screen the map credits fold to their button while a panel is open. Opening them closes the panel.
+const creditsShut = () => { const c = city.querySelector('.maplibregl-ctrl-attrib.maplibregl-compact-show'); if (c) { c.classList.remove('maplibregl-compact-show'); c.removeAttribute('open'); } };
+city.addEventListener('click', e => { if (e.target.closest('.maplibregl-ctrl-attrib-button') && ui.panel && !wide()) { ui.extra = null; setPanel(null); } }, true);
 let wantShow = false;
 function light() { // which lighting, and whether the ceiling is open
   if (!home) return; const s = S(), high = home.pose && home.pose.p.y > 2.4, above = s.cam.kind === 'above' || (home.moving && high); wantShow = home.moving && high;
@@ -57,6 +62,7 @@ function drawMarks() {
     if (s.mode === 'explore') { for (const m of s.doc.measures) line(m.a, m.b, metres(dist3(m.a, m.b)), m.est);
       if (ui.draft) { const q = home.project(ui.draft.p, ui.draft.p); if (q) { el('circle', { cx: q[0][0], cy: q[0][1], r: 6, class: 'mk-h', fill: 'none' }); el('circle', { cx: q[0][0], cy: q[0][1], r: 6, class: 'mk', fill: 'none' }); } } }
     const it = selected();
+    if (it) { const bad = clashes(s.doc.items).has(it.id) ? ' bad' : '', L = home.outline(it); for (const c of ['mk-sh', 'mk-s' + bad]) for (const [[x1, y1], [x2, y2]] of L) el('line', { x1, y1, x2, y2, class: c }); }
     if (it && s.mode === 'furnish' && (ui.manip || ui.panel === 'dimensions')) { const c = clearances(s.plan, s.doc.items, it), r = rectOf(it), z = Math.min(it.h || 0.1, 1.1), // at the top of the piece, so a gap behind it is not hidden by it
       mx = (r[0] + r[2]) / 2, my = (r[1] + r[3]) / 2;
       if (c.w > 0.02) line([r[0], my, z], [r[0] - c.w, my, z], metres(c.w)); if (c.e > 0.02) line([r[2], my, z], [r[2] + c.e, my, z], metres(c.e)); if (c.s > 0.02) line([mx, r[1], z], [mx, r[1] - c.s, z], metres(c.s)); if (c.n > 0.02) line([mx, r[3], z], [mx, r[3] + c.n, z], metres(c.n)); }
@@ -69,28 +75,39 @@ let keyed = false; addEventListener('keydown', () => { keyed = true; }, true); a
 // ---------------------------------------------------------------- the two worlds
 let wantSlug, turn = 0;
 async function openHome(slug, fromLink) {
-  const mine = ++turn; wantSlug = slug; homeState = 'loading'; progress = 0; if (store) cover(); else shellless('Loading the home');
+  const mine = ++turn, stay = store && S().sceneId === slug; wantSlug = slug; homeState = 'loading'; progress = 0; if (store) cover(); else shellless('Loading the home');
   let plan; try { plan = await fetch(`../arrange/plans/${slug}.json`).then(r => { if (!r.ok) throw new Error(r.status); return r.json(); }); plan.slug ||= slug; } catch { if (mine === turn) { homeState = 'error'; homeError = 'The floor plan did not arrive.'; if (store) cover(); else shellless('The home did not load', navigator.onLine ? 'The floor plan did not arrive.' : 'You are offline.', () => openHome(slug, fromLink)); } return; }
   if (mine !== turn) return;
   const mem = kept.get(slug), disk = read(KEY + slug); let mineSaved = null; if (disk) try { mineSaved = cleanProject(JSON.parse(disk), plan); } catch { /* unreadable file: start fresh */ }
-  const linked = fromLink ? decodeShare(fromLink, plan) : null, next = linked || mem?.state || mineSaved || createProject(slug, plan);
-  if (!store) { store = createStore(next); start(); } else store.replace(next);
-  savedDoc = linked ? null : mem ? mem.savedDoc : next.doc; if (!linked && !mineSaved && !mem) savedDoc = next.doc;
+  const linked = fromLink ? decodeShare(fromLink, plan) : null, own = stay ? null : mem?.state, next = own || linked || mineSaved || createProject(slug, plan);
+  if (!stay) { // a new home: nothing read for the last one may be shown under this one
+    findCtl?.abort(); factCtl?.abort(); findCtl = factCtl = null; ui.find = { busy: false, error: null, query: null, results: null, searched: 0 }; ui.fact = { busy: false, error: null, data: null }; ui.zones = null; ui.draft = null; ui.seek = 0; lightWas = null; ui.saved = mineSaved?.version || 0;
+    if (!store) { store = createStore(next); start(); } else store.replace(next, own && mem.history);
+    savedDoc = own ? mem.savedDoc : linked ? null : next.doc; baseDoc = own ? mem.baseDoc : next.doc; kept.delete(slug);
+  }
+  if (linked && (stay || own)) openLink(linked);
+  if (stay && home && fromLink) { homeState = 'ready'; home.setCamera(S().cam, 0); }
   app.removeAttribute('data-boot'); write(KEY + 'last', slug); refresh(true); cover();
   if (fromLink && !linked) shell.toast('That link could not be read, so this is the home as it was.', 5000);
   else if (linked) shell.toast(mineSaved ? 'Opened from a link. Your own saved version stays until you press Save view.' : 'Opened from a link. Press Save view to keep it.', 5000);
-  if (home) { home.dispose(); home = null; freshCanvas(); }
+  if (stay && home && fromLink) { syncHome(); return; }
+  if (home) { home.dispose(); home = null; freshCanvas(); } else if (stay) freshCanvas();
   try { home = await createHomeWorld({ canvas: $('home'), plan, base: `../walk/data/${slug}/`, onProgress: p => { if (mine === turn) { progress = p; cover(); } } }); }
   catch (e) { if (mine === turn) { homeState = /webgl/i.test(e.message) ? 'nogl' : 'error'; homeError = 'The 3D code did not arrive.'; cover(); } return; }
   if (mine !== turn) { home.dispose(); return; }
-  home.resize(innerWidth, innerHeight); home.setDoc(S().doc); home.setCamera(S().cam, 0); home.show('live', S().cam.kind === 'above'); home.onDraw = () => { if (wantShow) light(); drawMarks(); };
+  home.resize(innerWidth, innerHeight); home.setDoc(S().doc); home.setCamera(S().cam, 0); home.show('live', S().cam.kind === 'above'); home.onSwap = holdPicture; home.onDraw = () => { if (wantShow) light(); drawMarks(); };
   try { await home.loadBaked(); ui.baked = true; } catch { ui.baked = false; }
-  if (mine !== turn) return; homeState = 'ready'; syncHome(); home.setActive(!isMap()); cover(); refresh(true);
+  if (mine !== turn) return; homeState = 'ready'; syncHome(); home.setActive(!isMap()); cover(); refresh(true); hint();
   if (!ui.baked) shell.toast('The stored light did not load. You are seeing live light.', 5000);
 }
+// Keep the last picture over the canvas and fade it, so stored and live light dissolve into each other instead of jumping.
+function holdPicture() { if (reduced() || isMap() || homeState !== 'ready') return; home.draw(); const src = $('home'), c = h('canvas', { class: 'held', width: src.width, height: src.height, 'aria-hidden': 'true' }); c.getContext('2d').drawImage(src, 0, 0); document.querySelectorAll('.held').forEach(x => x.remove()); src.after(c); c.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200, easing: 'cubic-bezier(.22,.8,.36,1)' }).onfinish = () => c.remove(); }
 function shellless(title, text, retry) { const c = $('cover'); c.classList.add('on'); c.replaceChildren(h('div', null, h('h2', null, title), text && h('p', { class: 'note' }, text), retry && h('div', { class: 'btns' }, h('button', { type: 'button', class: 'btn pri', onclick: retry }, 'Try again')))); }
-// A WebGL context cannot be reused after it is disposed, so a new home gets the same context back: three reuses it through the canvas.
-function freshCanvas() { const c = $('home'); c.getContext('webgl2')?.clear(16640); }
+// A disposed or lost WebGL context cannot be used again, so each home draws on a new canvas.
+function freshCanvas() { const had = document.activeElement === canvas, c = canvas.cloneNode(false); canvas.replaceWith(c); canvas = c; bindHome(); if (had) c.focus({ preventScroll: true }); }
+// A link to the home that is already open arrives as one change, so Undo brings back what was there.
+function openLink(l) { const { doc, plan, version, projectId, sceneId, schema, ...view } = l; store.commit('opening the link', doc); store.set(view, 'ui'); }
+const unsaved = () => (S().doc !== savedDoc && S().doc !== baseDoc) || [...kept.values()].some(k => k.state.doc !== k.savedDoc && k.state.doc !== k.baseDoc);
 
 let cityJob = null;
 function openCity() {
@@ -99,8 +116,12 @@ function openCity() {
     .then(m => { city3 = m; cityState = 'ready'; m.jump(S().map); syncMap(); drawZones(); }).catch(() => { cityState = 'error'; city.replaceChildren(); again = offline && navigator.onLine; }).finally(() => { cityJob = null; if (again) return openCity(); // the connection came back while we were failing
       cover(); city.classList.toggle('off', !isMap()); });
 }
+let veilT = 0, inMap = null;
 function enterWorld() {
-  const map = isMap(); city.classList.toggle('off', !map); canvas.inert = map; city.inert = !map; home?.setActive(!map); cover(); drawMarks();
+  const map = isMap(), swap = inMap !== null && inMap !== map; inMap = map; clearTimeout(veilT);
+  // Through a plain smoked surface, never one world drawn over the other
+  if (swap && !reduced()) { $('veil').getAnimations().forEach(a => a.cancel()); $('veil').animate([{ opacity: 0 }, { opacity: 1, offset: 0.45 }, { opacity: 1, offset: 0.52 }, { opacity: 0 }], { duration: 200, easing: 'linear' }); city.classList.toggle('off', map); veilT = setTimeout(() => city.classList.toggle('off', !isMap()), 97); } else city.classList.toggle('off', !map);
+  canvas.inert = map; city.inert = !map; home?.setActive(!map); cover(); drawMarks();
   if (map) { openCity(); city3?.resize(); if (S().mode === 'discover' && !ui.find.results && !ui.find.busy) act.search(S().query, true); if (S().mode === 'neighbourhood') { loadSuburbs(); if (S().place && !ui.fact.data && !ui.fact.busy) act.place(S().place.at, S().place.name, true); } } else if (home) syncHome();
 }
 
@@ -116,17 +137,25 @@ async function drawZones() {
   } catch { zonesFile = null; ui.zones = 'School zones did not load'; } refresh(true);
 }
 
+// On a touch screen nothing shows a tool's name by hovering, so the names show for four seconds the first time each mode is opened.
+let hintT = 0; function hint() { const m = S().mode, k = KEY + 'seen', seen = (read(k) || '').split(','); if (!matchMedia('(hover: none)').matches || seen.includes(m)) return; write(k, [...seen, m].filter(Boolean).join()); ui.hint = true; refresh(); clearTimeout(hintT); hintT = setTimeout(() => { ui.hint = false; refresh(); }, 4000); }
+
 // ---------------------------------------------------------------- what a person can do
 const setPanel = (id, kbd) => { const s = S(); ui.extra = null; ui.formError = null; store.set({ panels: { ...s.panels, [s.mode]: id } }, 'ui'); if (id && kbd) shell.focusPanel(); };
 const edit = (label, doc, before) => { const ok = store.commit(label, doc, before); return ok; };
 const patchItem = (it, p) => S().doc.items.map(i => i.id === it.id ? { ...i, ...p } : i);
-const setCam = (kind, p, t = 0) => { const s = S(), cam = { ...s.cam, kind, [kind]: { ...s.cam[kind], ...p } }, swap = kind !== s.cam.kind; store.set({ cam }, 'cam'); home?.setCamera(cam, ms(t)); if (swap) { light(); refresh(true); } };
+const setCam = (kind, p, t = 0) => { const s = S(), cam = { ...s.cam, kind, [kind]: { ...s.cam[kind], ...p } }, swap = kind !== s.cam.kind; store.set({ cam }, 'cam'); home?.setCamera(cam, ms(t && far(s.cam, cam))); if (swap) { light(); refresh(true); } };
+// 400 to 900 ms, longer for a longer move; 800 ms between the room and the view from above
+const far = (a, b) => { if (a.kind !== b.kind) return 800; if (b.kind === 'above') return GLIDE; const d = Math.hypot(a.walk.x - b.walk.x, a.walk.y - b.walk.y), r = Math.abs(Math.atan2(Math.sin(a.walk.yaw - b.walk.yaw), Math.cos(a.walk.yaw - b.walk.yaw))); return clamp(320 + d * 70 + r * 90, 400, 900); };
 const here = () => { const s = S(), c = s.cam.walk; if (s.cam.kind === 'above') return [s.cam.above.x, s.cam.above.y]; return [c.x - Math.sin(c.yaw) * 2.2, c.y + Math.cos(c.yaw) * 2.2]; };
 const movable = () => { const i = selected(); return i && !i.fixed && S().mode === 'furnish' ? i : null; };
+const focusScene = () => { if (!isMap()) return $('home').focus({ preventScroll: true }); const c = city3?.map.getCanvas(); c ? c.focus({ preventScroll: true }) : shell.focusMode(); };
+// A key or button that changes the project while a piece is still being dragged puts the piece back first.
+const drop = () => { if (g?.kind === 'move') { endMove(false); g = null; } };
 const act = {
   say: t => shell.toast(t),
-  mode(m) { if (m === S().mode) return; stop(); shell.toast('', 0); cancelDraft(); ui.extra = null; ui.formError = null; store.set({ mode: m }, 'ui'); enterWorld(); say(`${MODES[m].label} mode`); },
-  open(id) { if (!toolDef(S().mode, id)) return; setPanel(id); shell.focusPanel(); },
+  mode(m) { if (m === S().mode) return; drop(); stop(); shell.toast('', 0); cancelDraft(); ui.extra = null; ui.formError = null; const on = document.activeElement, scene = keyed && (on === $('home') || city.contains(on)); store.set({ mode: m }, 'ui'); enterWorld(); if (scene) focusScene(); say(`${MODES[m].label} mode`); hint(); },
+  open(id) { if (!['panel', 'both'].includes(toolDef(S().mode, id)?.[2])) return; setPanel(id); shell.focusPanel(); },
   // home
   room(v) { setCam('walk', homeCamera(v), GLIDE); say(v.name); },
   view(k) { if (k !== S().cam.kind) setCam(k, {}, GLIDE); },
@@ -147,24 +176,25 @@ const act = {
   },
   own(f) { const v = k => parseFloat(f.elements[k].value), w = v('w'), d = v('d'), hh = v('h'), bad = [['Width', w, 10, 600], ['Depth', d, 10, 600], ['Height', hh, 1, 300]].find(([, x, a, b]) => !(x >= a && x <= b));
     if (bad) { ui.formError = `${bad[0]} must be between ${bad[2]} and ${bad[3]} cm.`; const keep = Object.fromEntries(['name', 'w', 'd', 'h'].map(k => [k, f.elements[k].value])); refresh(true); for (const k in keep) { const i = document.querySelector(`#panel [name=${k}]`); if (i) i.value = keep[k]; } document.querySelector(`#panel [name=${bad[0][0].toLowerCase()}]`)?.focus(); return; }
-    ui.formError = null; act.add({ t: 'box', w: w / 100, d: d / 100, h: hh / 100, label: f.elements.name.value.replace(/[<>]/g, '').trim().slice(0, 30) || 'My piece' }, true); },
-  nudge(dx, dy) { const i = movable(); if (!i) return; const step = 0.05, s = S(), yaw = s.cam[s.cam.kind].yaw, q = Math.round(yaw / (Math.PI / 2)) * Math.PI / 2, x = Math.round(dx * Math.cos(q) - dy * Math.sin(q)), y = Math.round(dx * Math.sin(q) + dy * Math.cos(q)), c = { ...i, x: +(i.x + x * step).toFixed(3), y: +(i.y + y * step).toFixed(3) };
-    if (!rectInRoom(s.plan, rectOf(c, false))) { say('A wall is in the way'); return shell.toast('A wall is in the way.', 1600); } edit(`move ${i.label.toLowerCase()}`, { items: patchItem(i, { x: c.x, y: c.y }) }); },
-  turn() { const i = movable(); if (!i) return; const s = S(); let c = { ...i, r: (i.r + 90) % 360 }; if (!rectInRoom(s.plan, rectOf(c, false))) { let ok = null; for (let r = 0.1; r <= 1.2 && !ok; r += 0.1) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = { ...c, x: +(i.x + a * r).toFixed(3), y: +(i.y + b * r).toFixed(3) }; if (rectInRoom(s.plan, rectOf(t, false))) { ok = t; break; } } if (!ok) return shell.toast('There is no room to turn it here.'); c = ok; }
+    ui.formError = null; act.add({ t: 'box', w: w / 100, d: d / 100, h: hh / 100, label: f.elements.name.value.replace(/[<>]/g, '').trim().slice(0, 30) || 'My piece' }, true) && document.querySelectorAll('#panel form input').forEach(i => { i.value = ''; }); },
+  nudge(dx, dy) { drop(); const i = movable(); if (!i) return; const step = 0.05, s = S(), yaw = s.cam[s.cam.kind].yaw, q = Math.round(yaw / (Math.PI / 2)) * Math.PI / 2, x = Math.round(dx * Math.cos(q) - dy * Math.sin(q)), y = Math.round(dx * Math.sin(q) + dy * Math.cos(q)), c = { ...i, x: +(i.x + x * step).toFixed(3), y: +(i.y + y * step).toFixed(3) };
+    if (!rectInRoom(s.plan, rectOf(c, false))) { say('A wall is in the way'); return shell.toast('A wall is in the way.', 1600); } edit(`move ${i.label.toLowerCase()}`, { items: patchItem(i, { x: c.x, y: c.y }) });
+    const n = clearances(s.plan, S().doc.items, selected()), k = x > 0 ? ['e', 'east'] : x < 0 ? ['w', 'west'] : y > 0 ? ['n', 'north'] : ['s', 'south']; say(`Moved ${k[1]}. ${n[k[0]] == null ? 'Open' : metres(n[k[0]])} clear${clashes(S().doc.items).has(i.id) ? '. Overlaps another piece' : ''}`); },
+  turn() { drop(); const i = movable(); if (!i) return; const s = S(); let c = { ...i, r: (i.r + 90) % 360 }; if (!rectInRoom(s.plan, rectOf(c, false))) { let ok = null; for (let r = 0.1; r <= 1.2 && !ok; r += 0.1) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const t = { ...c, x: +(i.x + a * r).toFixed(3), y: +(i.y + b * r).toFixed(3) }; if (rectInRoom(s.plan, rectOf(t, false))) { ok = t; break; } } if (!ok) return shell.toast('There is no room to turn it here.'); c = ok; }
     edit(`turn ${i.label.toLowerCase()}`, { items: patchItem(i, { r: c.r, x: c.x, y: c.y }) }); say(`Turned to ${c.r} degrees`); },
-  remove() { const i = movable(); if (!i) return; edit(`remove ${i.label.toLowerCase()}`, { items: S().doc.items.filter(x => x.id !== i.id) }); act.select(null, true); shell.toast(`${i.label} removed. Undo brings it back.`); },
+  remove() { drop(); const i = movable(); if (!i) return; edit(`remove ${i.label.toLowerCase()}`, { items: S().doc.items.filter(x => x.id !== i.id) }); act.select(null, true); shell.toast(`${i.label} removed. Undo brings it back.`); },
   colour: c => { const i = movable(); if (i) edit('colour', { items: patchItem(i, { color: c }) }); }, floor: f => edit('floor', { floor: f }),
-  resize(f) { const i = movable(); if (!i) return; const [w, d, hh] = ['w', 'd', 'h'].map(k => Math.round(parseFloat(f.elements[k].value) * 100) / 100), bad = ![w, d].every(x => x >= 0.1 && x <= 6) ? 'Width and depth must be between 0.10 and 6.00 m.' : !(hh >= 0.01 && hh <= 3) ? 'Height must be 3.00 m or less.' : !rectInRoom(S().plan, rectOf({ ...i, w, d }, false)) ? 'That size runs into a wall where it stands now.' : null; ui.formError = bad; if (bad) return refresh(true);
+  resize(f) { const i = movable(); if (!i) return; const [w, d, hh] = ['w', 'd', 'h'].map(k => Math.round(parseFloat(f.elements[k].value) * 100) / 100), bad = ![w, d].every(x => x >= 0.1 && x <= 6) ? 'Width and depth must be between 0.10 and 6.00 m.' : !(hh >= 0.01 && hh <= 3) ? 'Height must be 3.00 m or less.' : !rectInRoom(S().plan, rectOf({ ...i, w, d }, false)) ? 'That size runs into a wall where it stands now.' : null; ui.formError = bad; if (bad) { for (const i of f.querySelectorAll('input')) i.setAttribute('value', ''); return refresh(true); }
     edit(`resize ${i.label.toLowerCase()}`, { items: patchItem(i, { w, d, h: hh }) }); },
   // shots
-  addShot() { const s = S(); if (s.cam.kind !== 'walk') { act.view('walk'); return shell.toast('Shots are filmed from inside. Frame the view, then add it.'); } const L = s.doc.shots; if (L.length >= 24) return shell.toast('A take can hold 24 shots.'); const id = freshId(L, 's'), w = s.cam.walk;
-    edit('add shot', { shots: [...L, { id, name: `Shot ${L.length + 1}`, pose: { x: +w.x.toFixed(3), y: +w.y.toFixed(3), yaw: +w.yaw.toFixed(4), pitch: +w.pitch.toFixed(4), fov: w.fov }, move: 'push', secs: 4 }] }); store.set({ shot: id }, 'ui'); say(`Shot ${L.length + 1} added`); },
+  addShot() { const s = S(); if (s.cam.kind !== 'walk') { act.view('walk'); return shell.toast('Shots are filmed from inside. Frame the view, then add it.'); } const L = s.doc.shots; if (L.length >= 24) return shell.toast('A take can hold 24 shots.'); const id = freshId(L, 's'), no = L.reduce((n, x) => Math.max(n, +(/^Shot (\d+)$/.exec(x.name)?.[1] || 0)), 0) + 1, w = s.cam.walk;
+    edit('add shot', { shots: [...L, { id, name: `Shot ${no}`, pose: { x: +w.x.toFixed(3), y: +w.y.toFixed(3), yaw: +w.yaw.toFixed(4), pitch: +w.pitch.toFixed(4), fov: w.fov }, move: 'push', secs: 4 }] }); store.set({ shot: id }, 'ui'); say(`Shot ${no} added`); },
   goShot(id) { const x = S().doc.shots.find(v => v.id === id); store.set({ shot: id }, 'ui'); setCam('walk', x.pose, GLIDE); },
   shot(p) { const s = S(); edit('change shot', { shots: s.doc.shots.map(x => x.id === s.shot ? { ...x, ...p } : x) }); },
-  retake() { const { x, y, yaw, pitch, fov } = S().cam.walk; act.shot({ pose: { x, y, yaw, pitch, fov } }); shell.toast('The shot now uses this view.'); },
+  retake() { if (S().cam.kind !== 'walk') { act.view('walk'); return shell.toast('Shots are filmed from inside. Frame the view, then use it.'); } const { x, y, yaw, pitch, fov } = S().cam.walk; act.shot({ pose: { x, y, yaw, pitch, fov } }); shell.toast('The shot now uses this view.'); },
   moveShot(d) { const L = [...S().doc.shots], i = L.findIndex(x => x.id === S().shot); [L[i], L[i + d]] = [L[i + d], L[i]]; edit('reorder shots', { shots: L }); },
   dropShot() { const s = S(), L = s.doc.shots, i = L.findIndex(x => x.id === s.shot), next = L[i + 1] || L[i - 1]; edit('remove shot', { shots: L.filter(x => x.id !== s.shot) }); store.set({ shot: next?.id || null }, 'ui'); },
-  scrub(t) { const k = takeAt(S().doc.shots, t); if (k) setCam('walk', k.pose); }, play: () => play(false), record: () => ui.canRecord && play(true),
+  scrub(t) { ui.seek = t; const k = takeAt(S().doc.shots, t); if (k) setCam('walk', k.pose); }, play: () => play(false), record: () => ui.canRecord && play(true),
   // city
   layer(k, v) { store.set({ layers: { ...S().layers, [k]: v } }, 'ui'); syncMap(); drawZones(); },
   startArea() { ui.drawing = true; ui.draftArea = []; store.set({ tools: { ...S().tools, discover: 'area' } }, 'ui'); syncMap(); refresh(true); },
@@ -178,7 +208,7 @@ const act = {
     syncMap(); refresh(true); const at = (ui.find.results || []).filter(r => r.lng != null);
     if (!quiet && city3 && at.length && !ui.find.error) { const xs = at.map(r => r.lng).sort((a, b) => a - b), ys = at.map(r => r.lat).sort((a, b) => a - b), k = Math.floor(at.length * 0.1); city3.map.fitBounds([[xs[k], ys[k]], [xs[at.length - 1 - k], ys[at.length - 1 - k]]], { padding: pad(), maxZoom: 14.5, pitch: S().map.pitch, bearing: S().map.bearing, duration: ms(GLIDE) }); }
   },
-  listing(id, fly) { const r = (ui.find.results || []).find(x => x.id === id); if (!r) return; ui.extra = null; store.set({ listing: id, panels: { ...S().panels, discover: 'property' } }, 'ui'); syncMap(); if (fly) { shell.focusPanel(); if (r.lng != null) city3?.to({ center: [r.lng, r.lat], zoom: Math.max(S().map.zoom, 14.5), padding: pad() }); else shell.toast('This listing has no map position.'); } say(r.address); },
+  listing(id, fly) { let r = (ui.find.results || []).find(x => x.id === id); if (!r) return; if (!fly) { const same = ui.find.results.filter(x => x.lng === r.lng && x.lat === r.lat), k = same.findIndex(x => x.id === S().listing); if (same.length > 1) { r = same[(k + 1) % same.length]; id = r.id; shell.toast(`${same.length} homes at this point. Tap again for the next one.`); } } ui.extra = null; store.set({ listing: id, panels: { ...S().panels, discover: 'property' } }, 'ui'); syncMap(); if (fly) { shell.focusPanel(); if (r.lng != null) city3?.to({ center: [r.lng, r.lat], zoom: Math.max(S().map.zoom, 14.5), padding: pad() }); else shell.toast('This listing has no map position.'); } say(r.address); },
   async place(at, name, quiet) {
     factCtl?.abort(); const c = factCtl = new AbortController(); ui.fact = { busy: true, error: null, data: null }; ui.formError = null; store.set({ place: { at, name: name || '' } }, 'ui'); syncMap(); if (S().layers.schools) drawZones(); refresh(true);
     try { const j = await getJSON(`/api/hud/point?ll=${at.join(',')}`, c, 30000); if (factCtl !== c) return; ui.fact = { busy: false, error: null, data: j }; if (!quiet) say(`Records ready for ${j.label || j.suburb || 'this point'}`); }
@@ -189,13 +219,13 @@ const act = {
   topic: t => store.set({ topic: t }, 'ui'),
   // project
   names(v) { ui.names = v; write(KEY + 'names', v ? '1' : '0'); refresh(true); },
-  undo() { const l = store.undo(); if (l) { shell.toast(`Undid ${l}.`, 1800); after(); } }, redo() { const l = store.redo(); if (l) { shell.toast(`Redid ${l}.`, 1800); after(); } },
-  save() { const s = S(), v = s.version + 1, was = s.version; store.set({ version: v }, 'ui'); if (!write(KEY + s.sceneId, JSON.stringify(serialise(S())))) { store.set({ version: was }, 'ui'); return shell.toast('This browser would not save. Copy a share link to keep this view.', 5000); }
-    savedDoc = S().doc; if (location.hash) history.replaceState(null, '', location.pathname + location.search); refresh(true); shell.toast(`Saved on this device, version ${v}.`); },
+  undo() { drop(); if (ui.drawing) { if (ui.draftArea.length) { act.lastCorner(); say('Last corner removed'); } return; } if (ui.draft) return cancelDraft(); const l = store.undo(); if (l) { shell.toast(`Undid ${l}.`, 1800); after(); } }, redo() { drop(); if (ui.drawing || ui.draft) return; const l = store.redo(); if (l) { shell.toast(`Redid ${l}.`, 1800); after(); } },
+  save() { drop(); const s = S(), disk = (() => { try { return JSON.parse(read(KEY + s.sceneId))?.version || 0; } catch { return 0; } })(); if (disk > ui.saved) { ui.saved = disk; return shell.toast(`Another tab saved version ${disk} of this home. Press Save view again to replace it.`, 6000); } const v = Math.max(s.version, disk) + 1, was = s.version; store.set({ version: v }, 'ui'); if (!write(KEY + s.sceneId, JSON.stringify(serialise(S())))) { store.set({ version: was }, 'ui'); return shell.toast('This browser would not save. Copy a share link to keep this view.', 5000); }
+    savedDoc = S().doc; ui.saved = v; if (location.hash) history.replaceState(null, '', location.pathname + location.search); refresh(true); shell.toast(`Saved on this device, version ${v}.`); },
   async copy() { try { await navigator.clipboard.writeText(ui.link); shell.toast('Link copied.'); } catch { document.querySelector('#panel [name=link]')?.select(); shell.toast('Press Copy on your keyboard. The link is selected.'); } },
   send() { navigator.share({ title: 'SHOWHAUS home', url: ui.link }).catch(() => {}); },
   fresh() { const s = S(); edit('start again', createProject(s.sceneId, s.plan).doc); store.set({ selected: null, shot: null }, 'ui'); act.resetView(); shell.toast('Back to the plan. Undo brings your version back.'); },
-  home(k) { const s = S(); if (k === s.sceneId || homeState === 'loading') return; stop(); cancelDraft(); kept.set(s.sceneId, { state: s, savedDoc }); history.replaceState(null, '', `${location.pathname}?home=${k}`); ui.extra = null; ui.file = null; openHome(k).then(() => enterWorld()); },
+  home(k) { const s = S(); if (k === s.sceneId || homeState === 'loading') return; drop(); stop(); cancelDraft(); kept.set(s.sceneId, { state: S(), savedDoc, baseDoc, history: store.history() }); history.replaceState(null, '', `${location.pathname}?home=${k}`); ui.extra = null; ui.file = null; openHome(k).then(() => enterWorld()); },
 };
 let lightWas = null; const lightFrom = () => { const b = lightWas || S().doc; lightWas = null; return b; };
 const after = () => { cancelDraft(); syncMap(); if (!isMap()) return; };
@@ -232,7 +262,7 @@ function look(dx, dy, k = 1) { const s = S(), kind = s.cam.kind, c = s.cam[kind]
 function dolly(v) { const s = S(); if (s.cam.kind === 'walk') walk(v, 0); else setCam('above', { dist: clamp(s.cam.above.dist * (1 - v * 0.12), 4, 40) }); }
 function manip(v) { if (ui.manip === v) return; ui.manip = v; refresh(); if (!v && panelFocus?.isConnected) panelFocus.focus({ preventScroll: true }); else if (!v && panelFocus) document.querySelector(`#panel [data-k="${CSS.escape(panelFocus.dataset.k || '')}"]`)?.focus({ preventScroll: true }); }
 function bindHome() {
-  const c = $('home');
+  const c = canvas;
   c.addEventListener('pointerdown', e => {
     if (!home || ui.playing || homeState !== 'ready' || e.button) return; panelFocus = $('panel').contains(document.activeElement) ? document.activeElement : null; c.setPointerCapture(e.pointerId); pts.set(e.pointerId, [e.clientX, e.clientY]);
     if (pts.size === 2) { if (g?.kind === 'move') endMove(false); const [a, b] = [...pts.values()]; g = { kind: 'pinch', d: Math.hypot(a[0] - b[0], a[1] - b[1]) }; return; }
@@ -241,7 +271,7 @@ function bindHome() {
   });
   c.addEventListener('pointermove', e => {
     if (!pts.has(e.pointerId) || !g) return; pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (g.kind === 'pinch') { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); dolly((d - g.d) * 0.012); g.d = d; return; }
+    if (g.kind === 'pinch') { if (pts.size < 2) return; const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); dolly((d - g.d) * 0.012); g.d = d; return; }
     const dx = e.clientX - g.x, dy = e.clientY - g.y; g.x = e.clientX; g.y = e.clientY;
     if (g.kind === 'press') { if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < (g.mouse ? 4 : 9)) return; if (g.grab?.at) { g.kind = 'move'; g.before = S().doc; act.select(g.grab.it.id, true); manip(true); } else { g.kind = 'look'; c.dataset.drag = ''; } }
     if (g.kind === 'look') return look(dx, dy, 0.0042 * S().cam[S().cam.kind === 'walk' ? 'walk' : 'walk'].fov / 64);
@@ -251,9 +281,9 @@ function bindHome() {
   const end = e => { if (!pts.delete(e.pointerId) || !g) return; delete c.dataset.drag; const k = g; if (k.kind === 'pinch') { if (!pts.size) g = null; return; } if (k.kind === 'move') endMove(e.type === 'pointerup'); g = null; if (k.kind === 'press' && e.type === 'pointerup') { tapHome(e.clientX, e.clientY); } };
   c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
   c.addEventListener('wheel', e => { e.preventDefault(); if (home && !ui.playing) dolly(clamp(-e.deltaY * (e.ctrlKey ? 0.012 : 0.0032), -0.5, 0.5)); }, { passive: false });
-  c.addEventListener('webglcontextlost', e => { e.preventDefault(); homeState = 'error'; homeError = 'The graphics card stopped drawing. Your changes are still here.'; cover(); });
+  c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (c !== canvas || !home || home.canvas !== c) return; drop(); stop(); homeState = 'error'; homeError = 'The graphics card stopped drawing. Your changes are still here.'; cover(); });
 }
-function endMove(keep) { const s = S(), b = g.before, i = selected(); if (keep) edit(`move ${i.label.toLowerCase()}`, s.doc, b); else { store.preview(b); } manip(false); if (keep && clashes(S().doc.items).has(i.id)) shell.toast(`${i.label} overlaps another piece.`, 2000); }
+function endMove(keep) { const s = S(), b = g.before, i = s.doc.items.find(x => x.id === g.grab.it.id) || g.grab.it; edit(`move ${i.label.toLowerCase()}`, keep ? s.doc : b, b); manip(false); if (keep && clashes(S().doc.items).has(i.id)) shell.toast(`${i.label} overlaps another piece.`, 2000); }
 
 function tapMap(ll, id) {
   if (ui.drawing) { if (ui.draftArea.length < 40) ui.draftArea = [...ui.draftArea, ll]; syncMap(); refresh(true); return say(`Corner ${ui.draftArea.length}`); }
@@ -269,7 +299,7 @@ function stride(now) { const dt = Math.min(0.05, (now - walkT) / 1000); walkT = 
 addEventListener('keyup', e => { held.delete(e.key.length === 1 ? e.key.toLowerCase() : e.key); if (e.key === 'Meta') held.clear(); }); addEventListener('blur', () => held.clear());
 addEventListener('keydown', e => {
   if (!store) return; const el = document.activeElement, typing = el?.matches?.('input:not([type=range]), textarea'), k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
-  if ((e.metaKey || e.ctrlKey) && !e.altKey) { if (typing) return; if (k === 'z') { e.preventDefault(); if (ui.playing) return; e.shiftKey ? act.redo() : act.undo(); } else if (k === 'y') { e.preventDefault(); act.redo(); } else if (k === 's') { e.preventDefault(); act.save(); } return; }
+  if ((e.metaKey || e.ctrlKey) && !e.altKey) { if (typing) return; if (k === 'z') { e.preventDefault(); if (ui.playing) return; e.shiftKey ? act.redo() : act.undo(); } else if (k === 'y') { e.preventDefault(); if (!ui.playing) act.redo(); } else if (k === 's') { e.preventDefault(); act.save(); } return; }
   if (e.altKey) return; if (ui.playing) { if (k === 'Escape') { e.preventDefault(); stop(); } return; }
   if (k === 'Escape') { if (g?.kind === 'move') { endMove(false); g = null; return; } if (cancelDraft()) return; if (S().selected && !isMap()) return act.select(null); if (ui.panel && !$('panel').contains(el)) return shell.closePanel(); return; }
   if (typing) return; const scene = el === $('home') || el === document.body || city.contains(el); if (!scene) return;
@@ -303,7 +333,8 @@ function start() {
     if (kind === 'preview') { if (!isMap()) { syncHome(); drawMarks(); } return; } if (!isMap()) syncHome(); else if (kind === 'doc') syncMap(); refresh(true); home?.redraw();
   });
   bindHome(); enterWorld(); addEventListener('resize', () => { home?.resize(innerWidth, innerHeight); if (home) home.setCamera(S().cam, 0); city3?.resize(); refresh(); });
-  addEventListener('beforeunload', e => { if (S().doc !== savedDoc && store.canUndo()) e.preventDefault(); });
+  addEventListener('beforeunload', e => { if (unsaved()) e.preventDefault(); });
+  addEventListener('hashchange', () => { const l = new URLSearchParams(location.hash.slice(1)).get('s'); if (!l) return; const k = shareSlug(l); if (!k) return shell.toast('That link could not be read, so nothing changed.', 5000); drop(); stop(); cancelDraft(); ui.extra = null; if (k !== S().sceneId) kept.set(S().sceneId, { state: S(), savedDoc, baseDoc, history: store.history() }); openHome(k, l).then(() => enterWorld()); });
   addEventListener('online', () => { if (isMap() && cityState === 'error') openCity(); });
 }
 const hash = new URLSearchParams(location.hash.slice(1)).get('s'), asked = new URLSearchParams(location.search).get('home'), last = read(KEY + 'last');
