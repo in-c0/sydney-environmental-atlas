@@ -60,7 +60,7 @@ export function aboveCamera(plan) {
 
 export function createProject(slug, plan) {
   return {
-    schema: SCHEMA, projectId: `sh-${slug}`, sceneId: slug, version: 0, plan,
+    schema: SCHEMA, sizes: SIZES, projectId: `sh-${slug}`, sceneId: slug, version: 0, plan,
     mode: 'explore', tools: Object.fromEntries(MODE_IDS.map(m => [m, MODES[m].tool])), panels: Object.fromEntries(MODE_IDS.map(m => [m, null])),
     selected: null, cam: { kind: 'walk', walk: homeCamera(openingView(plan)), above: aboveCamera(plan) },
     map: { center: [151.196, -33.888], zoom: 13.4, pitch: 54, bearing: -17 },
@@ -70,7 +70,8 @@ export function createProject(slug, plan) {
   };
 }
 
-// Projects kept before 2026-12-18 hold the catalogue's sizes for the plan's own pieces, not the drawn ones. Nobody chose those numbers, so they become today's.
+const SIZES = 2; // written into every project since the drawn sizes are the stated ones
+// Projects without that mark hold the catalogue's sizes for the plan's own pieces, not the drawn ones. Nobody chose those numbers, so they become today's.
 function resize(i, plan) {
   const now = [num(i.w, 0.1, 6), num(i.d, 0.1, 6), num(i.h, 0.01, 3)]; if (i.own === true) return now;
   const n = /^p(\d+)$/.exec(i.id)?.[1], src = n != null && plan.items?.[n], old = src && src.type === i.t && fromPlanItem(src, +n);
@@ -79,11 +80,11 @@ function resize(i, plan) {
 }
 
 // ---- untrusted input (share links, stored files) -> a valid project, or null
-export function cleanItem(i, plan) {
+export function cleanItem(i, plan, old) {
   if (!i || typeof i !== 'object' || !Object.hasOwn(CATALOGUE, i.t) || !ITEM_ID.test(i.id)) return null;
   const fixed = !!CATALOGUE[i.t].fixed;
   if (fixed) { const own = planItems(plan).find(p => p.id === i.id && p.t === i.t); return own || null; } // built-ins come from the plan, never from a link
-  const x = num(i.x, -50, 80), y = num(i.y, -50, 80), [w, d, h] = resize(i, plan);
+  const x = num(i.x, -50, 80), y = num(i.y, -50, 80), [w, d, h] = old ? resize(i, plan) : [num(i.w, 0.1, 6), num(i.d, 0.1, 6), num(i.h, 0.01, 3)];
   if ([x, y, w, d, h].includes(null)) return null;
   const out = { id: i.id, t: i.t, x, y, r: [0, 90, 180, 270].includes(i.r) ? i.r : 0, w, d, h, label: text(i.label, 30) || CATALOGUE[i.t].label, fixed: false };
   if (COLOR.test(i.color || '')) out.color = i.color.toLowerCase();
@@ -100,7 +101,7 @@ const ll = p => Array.isArray(p) && p.length === 2 && num(p[0], 140, 160, 6) != 
 export function cleanProject(raw, plan) {
   if (!raw || typeof raw !== 'object' || raw.schema !== SCHEMA || raw.sceneId !== plan.slug) return null;
   const base = createProject(plan.slug, plan), d = raw.doc || {}, seen = new Set(), arr = v => Array.isArray(v) ? v : [];
-  const items = arr(d.items).slice(0, MAX_ITEMS).map(i => cleanItem(i, plan)).filter(i => i && !seen.has(i.id) && seen.add(i.id));
+  const items = arr(d.items).slice(0, MAX_ITEMS).map(i => cleanItem(i, plan, raw.sizes !== SIZES)).filter(i => i && !seen.has(i.id) && seen.add(i.id));
   for (const p of planItems(plan)) if (p.fixed && !seen.has(p.id)) items.push(p);
   const shots = arr(d.shots).slice(0, 24).map((s, k) => { const pose = cleanWalk(s?.pose, null); return pose && { id: 's' + k, name: text(s.name, 30) || `Shot ${k + 1}`, pose, move: Object.hasOwn(MOVES, s.move) ? s.move : 'hold', secs: num(s.secs, 1, 12, 1) ?? 4 }; }).filter(Boolean);
   const measures = arr(d.measures).slice(0, 20).map((m, k) => { const a = pt3(m?.a), b = pt3(m?.b); return a && b && !a.includes(null) && !b.includes(null) ? { id: 'm' + k, a, b, est: m.est !== false } : null; }).filter(Boolean);

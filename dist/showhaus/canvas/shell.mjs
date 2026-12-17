@@ -58,20 +58,22 @@ export function createShell({ on, panelFor }) {
   }
 
   // ---- inspector. Stays in the page while it is out of the way, so scroll, focus and typed text survive a drag.
-  let pictured = ''; function drawPanel(s, ui, force) {
+  let pictured = '', sliding = false; // a slider in the hand must not be replaced by a redraw
+  panel.addEventListener('pointerdown', e => { sliding = e.target.type === 'range'; }, true); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { if (sliding) { sliding = false; on.panelFree(); } }, true);
+  function drawPanel(s, ui, force) {
     const id = ui.panel; clearTimeout(closeT);
-    const visible = !!id && !ui.manip && !ui.playing, now = `${ui.still} ${ui.hasStills}`; if (now !== pictured) { pictured = now; if (id === 'evidence' || id === 'atmosphere') force = true; } // these two say whether a picture shows
+    const visible = !!id && !ui.manip && !ui.playing, now = `${ui.still} ${ui.hasStills}`; if (now !== pictured && !sliding) { pictured = now; if (id === 'evidence' || id === 'atmosphere') force = true; } // these two say whether a picture shows
     if (id) {
       const p = panelFor(id), side = ui.side; panel.hidden = false;
       if (shown !== id || force) {
-        const act = document.activeElement, key = shown === id && panel.contains(act) ? act.dataset.k : null, caret = key && 'selectionStart' in act ? [act.selectionStart, act.selectionEnd] : null, top = shown === id ? panel.querySelector('#body')?.scrollTop || 0 : 0, subject = `${id} ${s.sceneId} ${id === 'dimensions' ? s.selected : id === 'edit' ? s.shot : ''}`;
+        const act = document.activeElement, had = shown === id && panel.contains(act), key = had ? act.dataset.k : null, caret = key && 'selectionStart' in act ? [act.selectionStart, act.selectionEnd] : null, top = shown === id ? panel.querySelector('#body')?.scrollTop || 0 : 0, subject = `${id} ${s.sceneId} ${id === 'dimensions' ? s.selected : id === 'edit' ? s.shot : ''}`;
         // what the person has typed but not sent survives a redraw of the same panel
         const typed = subject === about ? [...panel.querySelectorAll('form input')].filter(i => i.value !== (i.getAttribute('value') || '')).map(i => [i.dataset.k, i.value]) : []; about = subject;
         if (shown !== id && panel.dataset.side !== side) { panel.style.transition = 'none'; panel.classList.remove('open'); panel.dataset.side = side; void panel.offsetWidth; panel.style.transition = ''; }
         const body = h('div', { id: 'body' }, p.body);
         panel.replaceChildren(h('header', null, h('h2', { id: 'panelTitle', 'data-k': 'title', tabindex: -1 }, p.title), h('button', { type: 'button', class: 'ib', 'data-k': 'close', 'aria-label': 'Close panel', html: icon('close'), onclick: () => closePanel() })), body);
         for (const [k, v] of typed) { const i = panel.querySelector(`form [data-k="${CSS.escape(k)}"]`); if (i) i.value = v; }
-        body.scrollTop = top; if (key) { const n = panel.querySelector(`[data-k="${CSS.escape(key)}"]`) || $('panelTitle'); n.focus({ preventScroll: true }); if (caret && /^(text|search)$/.test(n.type)) try { n.setSelectionRange(...caret); } catch { /* not a text field */ } }
+        body.scrollTop = top; if (had) { const n = key && panel.querySelector(`[data-k="${CSS.escape(key)}"]`) || $('panelTitle'); n.focus({ preventScroll: true }); if (caret && /^(text|search)$/.test(n.type)) try { n.setSelectionRange(...caret); } catch { /* not a text field */ } }
         if (shown !== id) void panel.offsetWidth; shown = id;
       }
     }

@@ -44,7 +44,7 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
   const seam = new THREE.Group(), seamMat = new THREE.MeshBasicMaterial({ color: '#a39b8c', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 6, polygonOffsetUnits: 400 }); scene.add(seam);
   let room = null, furn = null, sun = null, hemi = null, lamps = [], floorKind = null, itemsKey = '', items = [];
   const free = o => o.traverse(m => { if (m.geometry && !m.userData.kept) m.geometry.dispose(); }), pieces = createPieces(THREE, plan), bounce = new THREE.AmbientLight('#fff0dc', 0); scene.add(bounce);
-  let bounced = 0; const open = () => 0.35 + 0.65 * lid.v; // with the ceiling off the sun reaches in directly, and full bounced light would wash white pieces out
+  let bounced = 0, sunned = 0; const open = () => 0.35 + 0.65 * lid.v; // with the ceiling off the sun reaches in directly, and full bounced light would wash white pieces out
   function buildLive(floor) {
     if (room) { scene.remove(room.root); free(room.root); }
     room = buildRoom(THREE, { ...plan, finishes: { ...(plan.finishes || {}), floor } }, { ceiling: true, oak: '#cdb491', ground: false, piece: pieces.piece });
@@ -82,7 +82,7 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
     const p = C.solarPosition(SYD[0], SYD[1], day, doc.light.hour * 60), el = Math.max(p.elevation, 0) * Math.PI / 180, az = p.azimuth * Math.PI / 180, up = Math.max(0, Math.min(1, (p.elevation + 4) / 24));
     const [cx, cy] = room.center, D = 16;
     sun.position.set(cx + Math.sin(az) * Math.cos(el) * D, Math.max(0.6, Math.sin(el) * D), -(cy + Math.cos(az) * Math.cos(el) * D));
-    sun.intensity = 2.6 * up; sun.color.set('#ffd2a1').lerp(new THREE.Color('#fff4e4'), up);
+    sunned = 2.6 * up; sun.intensity = sunned * (0.78 + 0.22 * lid.v); sun.color.set('#ffd2a1').lerp(new THREE.Color('#fff4e4'), up);
     hemi.intensity = 0.2 + 1.3 * up * level[0]; scene.background.copy(NIGHT).lerp(SKY, up);
     bounced = 1.3 * up * level[1]; bounce.intensity = bounced * open(); sunUp = up; tint(); pieces.lamps(doc.light.lamps);
     for (const l of lamps) l.intensity = doc.light.lamps ? 9 : 0;
@@ -155,7 +155,7 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
   // The ceiling fades in 200 ms. A change of lighting model dissolves over 200 ms: the last picture is held on top and fades, so nothing jumps.
   const lid = { v: 1, to: 1, t: 0 }; let drawn = null;
   function show(kind, isAbove, quick) { mode = kind; above = isAbove; const b = kind === 'baked' && bakedReady; if (drawn != null && drawn !== b && !quick) onSwap?.(); drawn = b; tint(); const to = isAbove ? 0 : 1; if (to !== lid.to) { lid.to = to; lid.t = performance.now(); } baked.visible = seam.visible = b; lids.visible = b; if (quick) lid.v = lid.to; setLid(); if (room) { room.root.visible = !b; } if (b) scene.background.copy(SKY); dirty = true; return b ? 'baked' : 'live'; }
-  function setLid() { for (const m of [...lids.children, ...(room ? [room.ceiling] : [])]) m.traverse(o => { if (!o.material) return; for (const q of [o.material].flat()) { if (q.transparent !== lid.v < 1) { q.transparent = lid.v < 1; q.needsUpdate = true; } q.opacity = lid.v; q.depthWrite = lid.v === 1; } o.visible = lid.v > 0; }); bounce.intensity = bounced * open(); dirty = true; }
+  function setLid() { for (const m of [...lids.children, ...(room ? [room.ceiling] : [])]) m.traverse(o => { if (!o.material) return; for (const q of [o.material].flat()) { if (q.transparent !== lid.v < 1) { q.transparent = lid.v < 1; q.needsUpdate = true; } q.opacity = lid.v; q.depthWrite = lid.v === 1; } o.visible = lid.v > 0; }); bounce.intensity = bounced * open(); if (sun) sun.intensity = sunned * (0.78 + 0.22 * lid.v); dirty = true; }
   function resize(w, h) { W = w; H = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true; }
   function tick(now) {
     if (disposed || !active) return; 

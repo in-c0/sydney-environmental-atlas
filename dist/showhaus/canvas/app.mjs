@@ -336,7 +336,7 @@ addEventListener('keydown', e => {
 let spin = 0;
 function start() {
   const panelFor = createPanels({ store, ui, act });
-  shell = createShell({ panelFor, on: {
+  shell = createShell({ panelFor, on: { panelFree: () => refresh(),
     mode: act.mode, play: () => ui.playing ? stop() : play(false), close() { if (ui.extra) { ui.extra = null; refresh(); } else setPanel(null); },
     tool(id, kind, side, kbd) { const s = S(), lit = !ui.extra && s.panels[s.mode] === id; if (kind === 'panel') return setPanel(lit ? null : id, kbd); if (id !== 'area' && ui.drawing) cancelDraft(); ui.draft = null;
       if (kind === 'both') { const off = lit && s.tools[s.mode] === id; if (off) cancelDraft(); ui.extra = null; store.set({ tools: { ...S().tools, [s.mode]: off ? MODES[s.mode].tool : id }, panels: { ...S().panels, [s.mode]: off ? null : id } }, 'ui'); if (!off && id === 'area' && !ui.drawing && !S().doc.area.length) act.startArea(); if (!off && kbd) shell.focusPanel(); }
