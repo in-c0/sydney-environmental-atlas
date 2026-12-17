@@ -81,6 +81,7 @@ async function openHome(slug, fromLink) {
   if (mine !== turn) return;
   const mem = kept.get(slug), disk = read(KEY + slug); let mineSaved = null; if (disk) try { mineSaved = cleanProject(JSON.parse(disk), plan); } catch { /* unreadable file: start fresh */ }
   const linked = fromLink ? decodeShare(fromLink, plan) : null, own = stay ? null : mem?.state, next = own || linked || mineSaved || createProject(slug, plan);
+  wantLink = null; // used once: a later Try again must not put it back over newer work
   const quick = stay && home && fromLink && was === 'ready'; // the same home, already drawn: a link only moves things in it
   if (!stay || linked) { // a new home or another view of this one: nothing read for the last one may be shown under it
     findCtl?.abort(); factCtl?.abort(); findCtl = factCtl = null; ui.find = { busy: false, error: null, query: null, results: null, searched: 0 }; ui.fact = { busy: false, error: null, data: null }; ui.zones = null; ui.draft = null; ui.seek = 0; lightWas = null;
@@ -238,7 +239,7 @@ const act = {
   send() { navigator.share({ title: 'SHOWHAUS home', url: ui.link }).catch(() => {}); },
   fresh() { const s = S(); edit('start again', createProject(s.sceneId, s.plan).doc); store.set({ selected: null, shot: null }, 'ui'); act.resetView(); shell.toast('Back to the plan. Undo brings your version back.'); },
   // The next home did not arrive and this one is still here.
-  stayHome() { if (!home || wantSlug === S().sceneId) return; if (lost) { history.replaceState(null, '', `${location.pathname}?home=${S().sceneId}`); return openHome(S().sceneId); } turn++; wantSlug = S().sceneId; homeState = 'ready'; history.replaceState(null, '', `${location.pathname}?home=${wantSlug}`); syncHome(); cover(); refresh(true); },
+  stayHome() { if (!home || wantSlug === S().sceneId) return; if (lost) { history.replaceState(null, '', `${location.pathname}?home=${S().sceneId}`); return openHome(S().sceneId); } turn++; wantLink = null; wantSlug = S().sceneId; homeState = 'ready'; history.replaceState(null, '', `${location.pathname}?home=${wantSlug}`); syncHome(); cover(); refresh(true); },
   home(k) { const s = S(); if (k === s.sceneId) { if (homeState === 'error') act.stayHome(); return; } if (homeState === 'loading') return; drop(); stop(); cancelDraft(); history.replaceState(null, '', `${location.pathname}?home=${k}`); ui.extra = null; ui.file = null; openHome(k).then(() => enterWorld()); },
 };
 let lightWas = null; const lightFrom = () => { const b = lightWas || S().doc; lightWas = null; return b; };
