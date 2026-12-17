@@ -51,7 +51,9 @@ const DRAWN = { sofa: i => ({ w: i.len ?? 2.4, d: i.depth ?? 0.98, h: 0.84 }), a
   island: i => ({ w: (i.len ?? 2.6) + 0.1, d: (i.depth ?? 0.94) + 0.1 + (i.stools ? 0.54 : 0), h: 0.92 }) };
 export const planItems = plan => (plan.items || []).map((p, n) => { const i = fromPlanItem(p, n); return i && { ...i, ...DRAWN[p.type]?.(p) }; }).filter(Boolean);
 export function yawTo(pos, look) { return Math.atan2(-(look[0] - pos[0]), look[1] - pos[1]); }
-export const uprightFov = (f, w, h) => w < h ? Math.min(88, f * 1.28) : f; // a phone held upright sees the same width of room
+const WIDE = 16 / 9, WIDEST = 2.4; // window shapes: past the first the room keeps its width and loses a little floor and ceiling, as a film crop does; past the second it widens again
+export const uprightFov = (f, w, h) => w < h ? Math.min(88, f * 1.28) // a phone held upright sees the same width of room
+  : w <= h * WIDE ? f : Math.atan(Math.tan(f * Math.PI / 360) * Math.max(WIDE * h / w, WIDE / WIDEST)) * 360 / Math.PI;
 export function homeCamera(view) { return { x: view.pos[0], y: view.pos[1], yaw: yawTo(view.pos, view.look), pitch: view.pitch || 0, fov: 64 }; }
 export const openingView = plan => plan.views.find(v => /^living|^family from/i.test(v.name)) || plan.views[0]; // the view that shows most of the home
 export function aboveCamera(plan) {

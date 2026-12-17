@@ -29,3 +29,9 @@ test('a project kept with the old sizes is still the untouched home', () => { fo
   raw.doc.items = raw.doc.items.map(i => i.t === 'coffee_table' ? { ...i, own: true } : i); assert.notEqual(C.cleanProject(raw, p).doc.items.find(i => i.t === 'coffee_table').w, b.doc.items.find(i => i.t === 'coffee_table').w); } });
 test('a size a person chose comes back as chosen, also when it equals an earlier default', () => { const s = mk(); s.doc = { ...s.doc, items: s.doc.items.map(i => i.t === 'coffee_table' ? { ...i, w: 1.1, d: 0.6, h: 0.42 } : i).concat({ id: 'u5', t: 'bed', x: 2, y: 3, r: 0, w: 1.59, d: 2.12, h: 0.5, label: 'Bed', fixed: false }) };
   const b = C.decodeShare(C.encodeShare(s), A), c = b.doc.items.find(i => i.t === 'coffee_table'); assert.deepEqual([c.w, c.d, c.h], [1.1, 0.6, 0.42]); assert.equal(b.doc.items.find(i => i.id === 'u5').h, 0.5); });
+test('a window wider than 16:9 keeps the width of the room, so its picture still fits', () => {
+  const across = (w, h) => Math.tan(C.uprightFov(64, w, h) * Math.PI / 360) * w / h, full = across(1600, 900);
+  assert.equal(C.uprightFov(64, 1440, 900), 64); assert.equal(C.uprightFov(64, 1600, 900), 64); assert.equal(C.uprightFov(64, 1000, 1000), 64);
+  for (const [w, h] of [[1440, 789], [1920, 945], [1366, 650], [2560, 1300], [844, 390], [2400, 1000]]) assert.ok(Math.abs(across(w, h) - full) < 1e-9, `${w}x${h}`);
+  assert.ok(across(3440, 1200) > full); // an ultrawide window sees more room again
+});
