@@ -1,5 +1,5 @@
 // Wiring: one state, one shell, two worlds (the home and the city). Input, saving, sharing, searching and playback live here.
-import { MODES, SLUGS, createProject, cleanProject, encodeShare, decodeShare, shareSlug, serialise, createStore, lighting, takeAt, totalSecs, freshId, toolDef, sideOf, homeCamera, openingView, aboveCamera, inArea, metres, dist3, contour } from './core.mjs';
+import { MODES, SLUGS, createProject, cleanProject, encodeShare, decodeShare, shareSlug, serialise, createStore, lighting, takeAt, totalSecs, freshId, toolDef, sideOf, homeCamera, openingView, aboveCamera, inArea, metres, dist3, contour, uprightFov } from './core.mjs';
 import { CATALOGUE, MAX_ITEMS, rectOf, rectInRoom, snap, clearances, clashes } from '../walk/plan-core.js';
 import { createShell, h } from './shell.mjs';
 import { createPanels } from './panels.mjs';
@@ -294,7 +294,7 @@ function bindHome() {
     if (g.kind === 'pinch') { if (pts.size < 2) return; const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); dolly((d - g.d) * 0.012); g.d = d; return; }
     const dx = e.clientX - g.x, dy = e.clientY - g.y; g.x = e.clientX; g.y = e.clientY;
     if (g.kind === 'press') { if (Math.hypot(e.clientX - g.x0, e.clientY - g.y0) < (g.mouse ? 4 : 9)) return; if (g.grab?.at) { g.kind = 'move'; g.before = S().doc; act.select(g.grab.it.id, true); manip(true); } else { g.kind = 'look'; c.dataset.drag = ''; } }
-    if (g.kind === 'look') return look(dx, dy, 0.0042 * S().cam[S().cam.kind === 'walk' ? 'walk' : 'walk'].fov / 64);
+    if (g.kind === 'look') { const f = S().cam.walk.fov; return look(dx, dy, 0.0042 * f / 64 * (innerWidth > innerHeight ? uprightFov(f, innerWidth, innerHeight) / f : 1)); } // a wide window draws a smaller angle, so the room keeps to the hand
     if (g.kind === 'move') { const p = home.floorAt(e.clientX, e.clientY, g.grab.z); if (!p) return; const s = S(), i = g.grab.it, now = selected(), to = { ...i, x: i.x + p[0] - g.grab.at[0], y: i.y + p[1] - g.grab.at[1] }, ok = q => rectInRoom(s.plan, rectOf(q, false));
       let q = snap(s.plan, to); if (!ok(q)) q = [snap(s.plan, { ...to, y: now.y }), snap(s.plan, { ...to, x: now.x })].find(ok); if (q) store.preview({ items: patchItem(i, { x: q.x, y: q.y }) }); }
   });
