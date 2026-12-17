@@ -140,11 +140,13 @@ def align(cond, raw, seed, out):
 SCREENS = {'buildtec-avalon-2-wide': [(.19, .28, .40, .64)], 'buildtec-avalon-5-wide': [(.54, .35, .71, .57)]}
 NUDGE = {'buildtec-avalon-0-wide': (.79, .07, 4)}  # a long edge of the whole picture that sits a few px off: centre height, half height, px down
 TONE = {'buildtec-avalon-3-wide': [((.6665, .70, .677, .885), (.6675, .62, .676, .70))]}  # an upright that changes colour on its way down: box, and where its right colour is
+HEAL = {'buildtec-erina-4-wide': [(.3125, .445, .3345, .498, .046, .001)], 'buildtec-erina-0-wide': [(.177, .05, .204, .2385, .03, .0097), (.437, .14, .463, .28, .03, .0097)],  # a patch of the same surface from right beside it: box, and how far away the good surface is
+    'buildtec-erina-1-wide': [(.7565, .452, .806, .525, -.07, -.006), (.3965, .415, .4165, .51, -.022, -.002), (.547, .425, .567, .57, -.021, -.001)]}
 CORDS = {'buildtec-erina-0-wide': [(.8175, .135, .836, .285, .262)], 'buildtec-avalon-3-wide': [(.6175, .262, .6325, .408)], 'buildtec-avalon-4-wide': [(.505, .215, .523, .365)]}
-LINES = {'buildtec-erina-0-wide': [(.172, .10, .212, .237), (.432, .19, .468, .275)], 'buildtec-avalon-3-wide': [(.70, .255, .832, .345)]}  # a thin cord or a bare ceiling that came out broken: the model's own lines, in the colours around them
+LINES = {'buildtec-avalon-3-wide': [(.70, .255, .832, .345)]}  # a thin cord or a bare ceiling that came out broken: the model's own lines, in the colours around them
 PICK = {
-    'buildtec-erina-0-wide': (12, [(0, 22, (.72, .22, 1, .72)), (1, 21, (.735, .665, 1, 1)), (2, 21, (.19, .215, .465, .585)), (3, 21, (.755, .235, 1, .60), 'flat')]), 'buildtec-erina-1-wide': (13, [(0, 24, (.505, .215, .895, .77))]), 'buildtec-erina-2-wide': (13, [(0, 23, (0, 0, .185, 0, .185, .835, .121, .865, .121, .94, 0, 1))]),
-    'buildtec-erina-3-wide': (13, [(0, 21, (.072, .205, .338, .655)), (1, 22, (.492, .29, .641, .75))]), 'buildtec-erina-4-wide': (12, [(0, 23, (.19, .33, .465, .565))]),
+    'buildtec-erina-0-wide': (12, [(0, 22, (.72, .22, 1, .72)), (1, 21, (.735, .665, 1, 1)), (2, 21, (.19, .215, .465, .585)), (3, 21, (.755, .235, 1, .60), 'flat')]), 'buildtec-erina-1-wide': (13, [(0, 24, (.523, .27, .523, .215, .895, .16, .895, .77, .50, .77, .50, .435, .523, .435))]), 'buildtec-erina-2-wide': (13, [(0, 23, (0, 0, .13, 0, .13, .055, .185, .065, .185, .835, .121, .865, .121, .94, 0, 1))]),
+    'buildtec-erina-3-wide': (13, [(0, 21, (.072, .205, .338, .655)), (1, 22, (.492, .29, .641, .75))]), 'buildtec-erina-4-wide': (12, [(0, 25, (.185, .33, .468, .33, .468, .612, .185, .612))]),
     'buildtec-avalon-0-wide': (12, [(0, 22, (.768, .255, 1, .09, 1, .70, .757, .70)), (0, 21, (.768, .255, 1, .09, 1, .375, .768, .375)), (0, 22, (.86, .58, 1, .79)), (1, 22, (.90, .80, 1, 1))]), 'buildtec-avalon-1-wide': (12, [(0, 21, (.41, .262, .464, .56))]), 'buildtec-avalon-2-wide': (13, [(0, 22, (.48, .24, .69, .61))]),
     'buildtec-avalon-3-wide': (12, [(0, 22, (.37, .19, .705, .81)), (0, 21, (.575, .379, .645, .475)), (1, 21, (.228, .28, .35, .585)), (2, 21, (.80, .04, 1, 1))]), 'buildtec-avalon-4-wide': (12, [(0, 22, (.50, .30, .66, .63))]), 'buildtec-avalon-5-wide': (12, [(0, 25, (.205, .24, .435, .575)), (1, 23, (0, .20, .13, .59))])}
 
@@ -197,6 +199,9 @@ def join(cond, parts, out, *seeds):
             diff = np.clip(cv2.GaussianBlur(old, (0, 0), 4) - cv2.GaussianBlur(b, (0, 0), 4), -36, 36); b = np.clip(b + np.dstack([soft(diff[..., i] * ring) for i in range(3)]) / (soft(ring) + 1e-3)[..., None], 0, 255)
             if 'clone' in how: M8 = np.zeros((h, w), 'uint8'); M8[t:d, l:r] = 255; u8 = lambda a: np.clip(a, 0, 255).astype('uint8'); b = cv2.seamlessClone(u8(b), u8(old), M8, ((l + r) // 2, (t + d) // 2), cv2.NORMAL_CLONE).astype('float32'); m[:] = 1  # only the drawing of the part, in the colours around it
             full[y0:y1, x0:x1] = b if 'clone' in how else blend(old, b, m, cv2, np); pic = full[dy:H - dy, dx:W - dx]; print(f'   part {n}: settled by up to {most:.0f} px')
+        for x0, y0, x1, y1, ax, ay in HEAL.get(v, []):
+            w, h = W - 2 * dx, H - 2 * dy; x0, x1, y0, y1 = [2 * round(q * z / 2) for q, z in ((x0, w), (x1, w), (y0, h), (y1, h))]; u8 = np.clip(pic, 0, 255).astype('uint8'); from_ = cv2.warpAffine(u8, np.float32([[1, 0, -ax * w], [0, 1, -ay * h]]), (w, h), borderMode=cv2.BORDER_REFLECT_101); m = np.zeros((h, w), 'uint8'); m[y0:y1, x0:x1] = 255
+            pic = cv2.seamlessClone(from_, u8, m, ((x0 + x1) // 2, (y0 + y1) // 2), cv2.NORMAL_CLONE)
         for box, good in TONE.get(v, []):
             px = lambda b: [round(q * z) for q, z in zip(b, (W - 2 * dx, H - 2 * dy) * 2)]; bar = (cv2.cvtColor(model, cv2.COLOR_BGR2GRAY)[dy:H - dy, dx:W - dx] > 135).astype('float32'); x0, y0, x1, y1 = px(good); t = bar[y0:y1, x0:x1] > 0; want = np.median(pic[y0:y1, x0:x1][t], 0); x0, y0, x1, y1 = px(box); b = pic[y0:y1, x0:x1].astype('float32'); t = bar[y0:y1, x0:x1]
             for r in range(y1 - y0):
