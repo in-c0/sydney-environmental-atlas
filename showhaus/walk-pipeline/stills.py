@@ -201,6 +201,7 @@ def cord(pic, model, box, cv2, np):  # one straight thin cord, where the model h
 
 PICK['buildtec-erina-0-wide'][1].append((4, 32, None))  # visual review 4: real cloth. Round 18 refused the redrawn trees (fogged glass), kitchen (another garden), marble stone (not the model's finish) and the second sofa (no gain)
 for _v in [f'buildtec-erina-{i}' for i in range(5)] + [f'buildtec-avalon-{i}' for i in range(6)]: PICK[_v + '-tall'] = (13, [])  # upright, for phones
+for _v, _s in {'erina-0': 42, 'erina-1': 43, 'erina-3': 42, 'erina-4': 43, 'avalon-1': 42, 'avalon-2': 42, 'avalon-4': 41, 'avalon-5': 41}.items(): PICK[f'buildtec-{_v}-tall'] = (13, [(0, _s, None)])  # rounds 17 and 19; the parts are made from captures with the black door corners painted out
 
 def join(cond, parts, out, *seeds):
     import cv2, numpy as np
