@@ -32,6 +32,7 @@ export function createShell({ on, panelFor }) {
   function menu(v) { open = v; list.hidden = !v; pick.setAttribute('aria-expanded', String(v)); if (v) (list.querySelector('[aria-checked=true]') || list.firstChild).focus(); }
   list.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); menu(false); pick.focus(); } if (e.key === 'Tab') menu(false); });
   addEventListener('pointerdown', e => { if (open && !e.target.closest('#modes')) menu(false); }, true);
+  addEventListener('resize', () => { if (!open || pick.offsetParent || getComputedStyle(pick).display !== 'none') return; const had = list.contains(document.activeElement); menu(false); if (had) seg.querySelector('[aria-checked=true]')?.focus(); }); // turned to a layout that shows the five names
   $('modes').append(seg, pick, list); rove(seg); rove(list);
 
   // ---- rails
@@ -57,20 +58,22 @@ export function createShell({ on, panelFor }) {
   }
 
   // ---- inspector. Stays in the page while it is out of the way, so scroll, focus and typed text survive a drag.
+  let pictured = '', sliding = false; // a slider in the hand must not be replaced by a redraw
+  panel.addEventListener('pointerdown', e => { sliding = e.target.type === 'range'; }, true); for (const t of ['pointerup', 'pointercancel']) addEventListener(t, () => { if (sliding) { sliding = false; on.panelFree(); } }, true);
   function drawPanel(s, ui, force) {
     const id = ui.panel; clearTimeout(closeT);
-    const visible = !!id && !ui.manip && !ui.playing;
+    const visible = !!id && !ui.manip && !ui.playing, now = `${ui.still} ${ui.hasStills}`; if (now !== pictured && !sliding) { pictured = now; if (id === 'evidence' || id === 'atmosphere') force = true; } // these two say whether a picture shows
     if (id) {
       const p = panelFor(id), side = ui.side; panel.hidden = false;
       if (shown !== id || force) {
-        const act = document.activeElement, key = shown === id && panel.contains(act) ? act.dataset.k : null, caret = key && 'selectionStart' in act ? [act.selectionStart, act.selectionEnd] : null, top = shown === id ? panel.querySelector('#body')?.scrollTop || 0 : 0, subject = `${id} ${s.sceneId} ${id === 'dimensions' ? s.selected : id === 'edit' ? s.shot : ''}`;
+        const act = document.activeElement, had = shown === id && panel.contains(act), key = had ? act.dataset.k : null, caret = key && 'selectionStart' in act ? [act.selectionStart, act.selectionEnd] : null, top = shown === id ? panel.querySelector('#body')?.scrollTop || 0 : 0, subject = `${id} ${s.sceneId} ${id === 'dimensions' ? s.selected : id === 'edit' ? s.shot : ''}`;
         // what the person has typed but not sent survives a redraw of the same panel
         const typed = subject === about ? [...panel.querySelectorAll('form input')].filter(i => i.value !== (i.getAttribute('value') || '')).map(i => [i.dataset.k, i.value]) : []; about = subject;
         if (shown !== id && panel.dataset.side !== side) { panel.style.transition = 'none'; panel.classList.remove('open'); panel.dataset.side = side; void panel.offsetWidth; panel.style.transition = ''; }
         const body = h('div', { id: 'body' }, p.body);
         panel.replaceChildren(h('header', null, h('h2', { id: 'panelTitle', 'data-k': 'title', tabindex: -1 }, p.title), h('button', { type: 'button', class: 'ib', 'data-k': 'close', 'aria-label': 'Close panel', html: icon('close'), onclick: () => closePanel() })), body);
         for (const [k, v] of typed) { const i = panel.querySelector(`form [data-k="${CSS.escape(k)}"]`); if (i) i.value = v; }
-        body.scrollTop = top; if (key) { const n = panel.querySelector(`[data-k="${CSS.escape(key)}"]`) || $('panelTitle'); n.focus({ preventScroll: true }); if (caret && /^(text|search)$/.test(n.type)) try { n.setSelectionRange(...caret); } catch { /* not a text field */ } }
+        body.scrollTop = top; if (had) { const n = key && panel.querySelector(`[data-k="${CSS.escape(key)}"]`) || $('panelTitle'); n.focus({ preventScroll: true }); if (caret && /^(text|search)$/.test(n.type)) try { n.setSelectionRange(...caret); } catch { /* not a text field */ } }
         if (shown !== id) void panel.offsetWidth; shown = id;
       }
     }
@@ -114,7 +117,7 @@ export function createShell({ on, panelFor }) {
       for (const b of [...seg.children, ...list.children]) { const v = b.dataset.mode === s.mode; b.setAttribute('aria-checked', String(v)); b.tabIndex = v ? 0 : -1; }
       pick.innerHTML = `<span>${MODES[s.mode].label}</span>${icon('chevron')}`; pick.setAttribute('aria-label', `Mode: ${MODES[s.mode].label}`);
       rail('left', s, ui); rail('right', s, ui); drawPanel(s, ui, force);
-      const st = sceneStatus(s), words = { measured: 'Measured', reconstructed: 'Reconstructed', imagined: 'Imagined' }[st.id], html = `<span class="glass s-${st.id}">${badge(st.id)}${words}</span>`; if (status._h !== html) { status.innerHTML = html; status._h = html; } status.setAttribute('aria-label', `${words}. What this view is based on`);
+      const st = ui.still ? { id: 'imagined' } : sceneStatus(s), words = ui.still ? 'AI picture' : { measured: 'Measured', reconstructed: 'Reconstructed', imagined: 'Imagined' }[st.id], html = `<span class="glass s-${st.id}">${badge(st.id)}${words}</span>`; if (status._h !== html) { status.innerHTML = html; status._h = html; } status.setAttribute('aria-label', `${words}${ui.still ? ', imagined' : ''}. What this view is based on`);
       A.undo.setAttribute('aria-disabled', String(!ui.canUndo)); A.undo.setAttribute('aria-label', ui.canUndo ? `Undo ${ui.canUndo}` : 'Undo'); A.save.querySelector('.dot')?.remove(); if (ui.dirty) A.save.querySelector('.ic').append(h('span', { class: 'dot' })); A.save.setAttribute('aria-label', ui.dirty ? 'Save view, changes not saved' : 'Save view');
       const cine = s.mode === 'cinema'; play.hidden = !cine; play.innerHTML = ui.playing ? icon('stop') + 'Stop' : icon('play') + 'Play'; play.setAttribute('aria-disabled', String(!s.doc.shots.length)); bar.hidden = !ui.playing;
       lastMode = s.mode;

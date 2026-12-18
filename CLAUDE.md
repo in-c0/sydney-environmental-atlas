@@ -6,6 +6,8 @@ Rules live in one place: [in-c0/Project-harness](https://github.com/in-c0/Projec
 own; only the facts below.
 
 ## FREEZE (2026-12-02) — read first
+**Scope freeze lifted by the owner on 2026-12-17** (`showhaus/GOLDEN.md`, "Owner scope update"). The text below is kept for history; the quality, publication and outreach rules in GOLDEN.md still apply.
+
 All SHOWHAUS work except the Golden Property Experience is frozen until Ji accepts it: no new features, no bulk listings/walks/kits, no nightly issue builds or walk bakes, no outreach. Only fixes for something live that breaks are allowed. Reason, scope and protocol: `showhaus/GOLDEN.md`. The facts below describe existing parts kept for reuse; they are not a to-do list. The map + data HUD homepage is demoted to an information layer inside the property page.
 
 ## This repo

@@ -1,0 +1,28 @@
+// Spatial Canvas, second pass (showhaus/canvas/ACCEPTANCE-B1.md): sizes, drag cost, mode menu on turning, keyboard marks.
+// PLAYWRIGHT=<playwright-core dir> BASE=http://127.0.0.1:<port> node scripts/showhaus-canvas-b1.browser.mjs
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT || 'playwright-core'), BASE = process.env.BASE || 'http://127.0.0.1:8811';
+let pass = 0, fail = 0; const check = (name, ok, got = '') => { ok ? pass++ : fail++; console.log(`${ok ? 'PASS' : 'FAIL'} ${name}${got === '' ? '' : ' · ' + JSON.stringify(got)}`); };
+const b = await chromium.launch({ channel: 'chrome', args: ['--use-angle=metal'] });
+const open = async (w, h, q = '') => { const p = await (await b.newContext({ viewport: { width: w, height: h } })).newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(String(e))); await p.goto(`${BASE}/showhaus/canvas/?debug${q}`); await p.waitForFunction(() => window.__canvas?.homeState === 'ready', null, { timeout: 120000 }); await p.waitForTimeout(600); return p; };
+
+for (const slug of ['buildtec-erina', 'buildtec-avalon']) { const p = await open(1440, 900, '&home=' + slug); // B1-1: what is drawn against what is said, piece by piece
+  const rows = await p.evaluate(async () => { const THREE = await import('three'), { createPieces } = await import('./pieces.mjs'), P = createPieces(THREE, __canvas.state.plan), seen = new Set();
+    return __canvas.state.doc.items.filter(i => !seen.has(i.t + i.w + i.d) && seen.add(i.t + i.w + i.d)).map(i => { const g = new THREE.Group(); if (!P.piece({ ...i, r: 0 }, g)) return null; let o = g; if (['dining', 'outdoor_table', 'plant'].includes(i.t)) { o = new THREE.Group(); g.updateMatrixWorld(true); const pts = []; g.traverse(m => { const a = m.geometry?.attributes.position; if (a) for (let k = 0; k < a.count; k++) if ((i.t === 'plant' ? a.getY(k) + m.position.y < 0.45 : Math.abs(a.getY(k) + m.position.y - i.h) < 0.012)) pts.push(new THREE.Vector3().fromBufferAttribute(a, k).add(m.position)); }); const t = new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(pts)); o.add(t); } const s = new THREE.Box3().setFromObject(o).getSize(new THREE.Vector3()); return [i.t, i.w, i.d, i.h, +s.x.toFixed(3), +s.z.toFixed(3), +s.y.toFixed(3)]; }).filter(Boolean); });
+  const set = new Set(['dining', 'outdoor_table', 'plant']); // the panel says the size is the table only, or the pot only: that part is measured
+  for (const [t, w, d, h, x, z, y] of rows) check(`B1-1 ${slug} ${t}${set.has(t) ? ' (that part)' : ''} floor size within 2 cm`, Math.abs(w - x) <= 0.02 && Math.abs(d - z) <= 0.02, [w, d, x, z]);
+  await p.context().close(); }
+
+{ const p = await open(1440, 900); await p.evaluate(() => { __canvas.act.mode('furnish'); __canvas.act.view('above'); }); await p.waitForTimeout(1500); // B1-4
+  const at = await p.evaluate(() => { for (let y = 100; y < 800; y += 10) for (let x = 250; x < 1100; x += 10) if (document.elementFromPoint(x, y)?.id === 'home' && __canvas.home.pick(x, y).item?.t === 'coffee_table') return [x, y]; });
+  await p.mouse.move(...at); await p.mouse.down(); await p.mouse.move(at[0] + 8, at[1] + 4); await p.waitForTimeout(800); const g0 = await p.evaluate(() => { __canvas.home.frames.length = 0; return __canvas.home.info(); });
+  for (let k = 0; k < 90; k++) { await p.mouse.move(at[0] + 30 * Math.sin(k / 8), at[1] + 20 * Math.cos(k / 8)); await p.waitForTimeout(10); } const r = await p.evaluate(() => { const f = __canvas.home.frames, d = f.slice(1).map((t, i) => t - f[i]).sort((a, b) => a - b); return { n: d.length, mid: +d[d.length >> 1].toFixed(1), p95: +d[Math.floor(d.length * 0.95)].toFixed(1), info: __canvas.home.info() }; }); await p.mouse.up();
+  check('B1-4 drag p95 at most 33 ms', r.n > 30 && r.p95 <= 33.4, { n: r.n, mid: r.mid, p95: r.p95 }); check('B1-4 geometries do not grow in a drag', r.info.geometries <= g0.geometries + 2, [g0.geometries, r.info.geometries]); check('B1-4 no errors', !p.errs.length, p.errs); await p.context().close(); }
+
+{ const p = await open(390, 844); const btn = p.locator('#modes button[aria-label^="Mode:"]'); await btn.click(); await p.waitForTimeout(200); const was = await btn.getAttribute('aria-expanded'); await p.setViewportSize({ width: 1280, height: 800 }); await p.waitForTimeout(400); // B1-6
+  const r = await p.evaluate(() => ({ exp: document.querySelector('#modes button[aria-label^="Mode:"]').getAttribute('aria-expanded'), inModes: document.getElementById('modes').contains(document.activeElement), shown: document.activeElement.getClientRects().length > 0, mode: document.activeElement.dataset.mode }));
+  check('B1-6 the menu closes on turning, focus stays on a visible mode name', was === 'true' && r.exp === 'false' && r.inModes && r.shown && r.mode === 'explore', [was, r]); await p.context().close(); }
+
+{ const p = await open(1440, 900); await p.locator('#left [aria-label^="Measure"]').click(); await p.focus('#home'); await p.keyboard.press('Shift'); await p.waitForTimeout(300); // the aiming cross must lie over the picture, also while the room has the keyboard's focus
+  const top = await p.evaluate(() => { const m = document.getElementById('marks'), c = document.getElementById('home'), z = e => parseInt(getComputedStyle(e).zIndex) || 0; return { marks: m.childElementCount, above: z(m) >= z(c) && !!(c.compareDocumentPosition(m) & 4), ring: c.matches(':focus-visible') }; }); check('keyboard aiming cross lies over the room', top.marks > 0 && top.above && top.ring, top); await p.context().close(); }
+await b.close(); console.log(`${pass} passed, ${fail} failed`); process.exit(fail ? 1 : 0);

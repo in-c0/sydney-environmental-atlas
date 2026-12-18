@@ -1,0 +1,77 @@
+{
+ "how": "Made on a computer of ours with the open image model FLUX.2 klein, from the stored 3D picture at this exact camera, then checked against it.",
+ "pictures": [
+  {
+   "view": "Kitchen",
+   "src": "buildtec-avalon/0-tall.jpg",
+   "aspect": 0.56275,
+   "fov": 82.114
+  },
+  {
+   "view": "Kitchen",
+   "src": "buildtec-avalon/0-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
+   "view": "Dining",
+   "src": "buildtec-avalon/1-tall.jpg",
+   "aspect": 0.56275,
+   "fov": 82.114
+  },
+  {
+   "view": "Dining",
+   "src": "buildtec-avalon/1-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
+   "view": "Family",
+   "src": "buildtec-avalon/2-tall.jpg",
+   "aspect": 0.56275,
+   "fov": 82.114
+  },
+  {
+   "view": "Family",
+   "src": "buildtec-avalon/2-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
+   "view": "Alfresco",
+   "src": "buildtec-avalon/3-tall.jpg",
+   "aspect": 0.56275,
+   "fov": 82.114
+  },
+  {
+   "view": "Alfresco",
+   "src": "buildtec-avalon/3-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
+   "view": "From the hall",
+   "src": "buildtec-avalon/4-tall.jpg",
+   "aspect": 0.56275,
+   "fov": 82.114
+  },
+  {
+   "view": "From the hall",
+   "src": "buildtec-avalon/4-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
+   "view": "Family from the hall",
+   "src": "buildtec-avalon/5-tall.jpg",
+   "aspect": 0.56275,
+   "fov": 82.114
+  },
+  {
+   "view": "Family from the hall",
+   "src": "buildtec-avalon/5-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  }
+ ]
+}

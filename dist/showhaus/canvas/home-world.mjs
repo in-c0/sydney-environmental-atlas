@@ -1,8 +1,11 @@
 // The indoor world. Two lightings of the same home on one camera:
 //   baked  the stored Blender bake of the plan (walk/data/<slug>/room.js + atlases): best light, fixed furniture
-//   live   walk/plan-room.js built in the browser: furniture, floor, sun and lamps can change
+//   live   walk/plan-room.js built in the browser with the same pieces (pieces.mjs): furniture, floor, sun and lamps can change
 // The app decides which applies (core.lighting); this file only draws it. Plan coords: x east, y north, metres. three = (x, z, -y).
 import { rectOf, CATALOGUE } from '../walk/plan-core.js';
+import { createPieces } from './pieces.mjs';
+import { uprightFov } from './core.mjs';
+const LEVEL = { 'buildtec-avalon': [1.1, 0.5] }; // sky and bounced light in the rooms of the stored picture, next to Erina
 const EYE = 1.5, SYD = [-33.87, 151.21];
 
 export async function createHomeWorld({ canvas, plan, base, onProgress = () => {} }) {
@@ -15,6 +18,8 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
   let dirty = true, W = 1, H = 1, disposed = false;
 
   // ---- baked light
+  // The garden, fence and sky do not depend on the furniture, so both lightings show the stored ones, dimmed with the sun.
+  const level = LEVEL[plan.slug] || [1, 1]; let garden = null, sunUp = 1; const tint = () => { if (garden) garden.material.color.setScalar(drawn ? 1 : 0.06 + 0.94 * sunUp); if (room) room.lawn.visible = !garden; };
   const baked = new THREE.Group(), lids = new THREE.Group(); scene.add(baked, lids); let nav = null, bakedReady = false;
   async function loadBaked() {
     const src = await fetch(base + 'room.js').then(r => { if (!r.ok) throw new Error('scene ' + r.status); return r.text(); });
@@ -31,7 +36,7 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
       for (let i = 0; i < pos.count; i += 3) { const [a, b, c] = [0, 1, 2].map(k => new THREE.Vector3().fromBufferAttribute(pos, i + k)), low = Math.min(a.y, b.y, c.y), n = b.clone().sub(a).cross(c.clone().sub(a)).normalize();
         ((g === 'ARCH' && low > 2.3 && Math.abs(n.y) > 0.5) || (g === 'ENV' && low > 29) ? lid : keep).push(i, i + 1, i + 2); }
       const lidGeo = new THREE.BufferGeometry(); for (const k of ['position', 'uv']) lidGeo.setAttribute(k, geo.getAttribute(k)); geo.setIndex(keep); lidGeo.setIndex(lid);
-      baked.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide }))); if (lid.length) { const m = new THREE.Mesh(lidGeo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); lids.add(m); } onProgress(++done / names.length);
+      const main = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); if (g === 'ENV') { garden = main; scene.add(main); tint(); } else baked.add(main); if (lid.length) { const m = new THREE.Mesh(lidGeo, new THREE.MeshBasicMaterial({ map: tex, side: THREE.DoubleSide })); lids.add(m); } onProgress(++done / names.length);
     }));
     bakedReady = true; dirty = true; drawn = null; // the first picture is not a change of light
   }
@@ -39,27 +44,48 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
   // ---- live light. Rebuilt only when the floor changes.
   const seam = new THREE.Group(), seamMat = new THREE.MeshBasicMaterial({ color: '#a39b8c', side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 6, polygonOffsetUnits: 400 }); scene.add(seam);
   let room = null, furn = null, sun = null, hemi = null, lamps = [], floorKind = null, itemsKey = '', items = [];
-  const free = o => o.traverse(m => { if (m.geometry) m.geometry.dispose(); });
+  const free = o => o.traverse(m => { if (m.geometry && !m.userData.kept) m.geometry.dispose(); }), pieces = createPieces(THREE, plan), bounce = new THREE.AmbientLight('#fff0dc', 0); scene.add(bounce);
+  let bounced = 0, sunned = 0; const open = () => 0.35 + 0.65 * lid.v; // with the ceiling off the sun reaches in directly, and full bounced light would wash white pieces out
   function buildLive(floor) {
     if (room) { scene.remove(room.root); free(room.root); }
-    room = buildRoom(THREE, { ...plan, finishes: { ...(plan.finishes || {}), floor } }, { ceiling: true }); scene.add(room.root); floorKind = floor; itemsKey = '';
+    room = buildRoom(THREE, { ...plan, finishes: { ...(plan.finishes || {}), floor } }, { ceiling: true, oak: '#cdb491', ground: false, piece: pieces.piece });
+    room.lawn = new THREE.Mesh(new THREE.PlaneGeometry(200, 200).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#8fa27d', roughness: 1 })); room.lawn.position.set(room.center[0], -0.06, -room.center[1]); room.lawn.receiveShadow = true; room.root.add(room.lawn); pieces.decor(room.root, room.ceil); outside(); tint(); scene.add(room.root); floorKind = floor; itemsKey = '';
     furn = room.root.children.filter(c => c.isGroup && c !== room.walls)[0];
     // Sub-pixel cracks between baked wall pieces would show the bright sky. The same walls, pushed back and painted plaster, sit behind them.
     seam.clear(); for (const m of room.walls.children) if (m.isMesh && !m.material.transparent) { const b = new THREE.Mesh(m.geometry, seamMat); m.updateMatrix(); b.matrixAutoUpdate = false; b.matrix.copy(m.matrix); seam.add(b); }
     sun = room.root.children.find(c => c.isDirectionalLight); hemi = room.root.children.find(c => c.isHemisphereLight);
   }
+  // What the stored picture has around the rooms: roof, posts and boards over the outdoor area, and outer walls in their own shade.
+  function outside() {
+    // The sun comes in through the openings, not through the ceiling: an unseen lid as wide as the walls keeps it out.
+    const N = plan.outline.length, W2 = (plan.wall_t || 0.11) - 0.01, side = k => { const a = plan.outline[(k + N) % N], b = plan.outline[(k + 1 + N) % N], L = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[1] - a[1]) / L * W2, -(b[0] - a[0]) / L * W2]; };
+    const rim = plan.outline.map(([x, y], k) => { const p = side(k - 1), q = side(k); return new THREE.Vector2(x + p[0] + q[0], y + p[1] + q[1]); }), lidG = new THREE.ShapeGeometry(new THREE.Shape(rim)).rotateX(-Math.PI / 2), lp = lidG.attributes.position;
+    for (let i = 0; i < lp.count; i++) lp.setY(i, room.ceil(lp.getX(i), -lp.getZ(i)) + 0.01);
+    const shadeLid = new THREE.Mesh(lidG, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, side: THREE.DoubleSide })); shadeLid.castShadow = true; room.ceiling.add(shadeLid); room.ceiling.material.emissive.set('#000000');
+    const deck = new THREE.MeshStandardMaterial({ color: new THREE.Color(0.3, 0.255, 0.21), roughness: 0.8 }), roof = new THREE.MeshStandardMaterial({ color: '#8f948c', roughness: 0.9 }), post = new THREE.MeshStandardMaterial({ color: '#26272a', roughness: 0.5 });
+    for (const f of room.floors.slice(1)) f.material = deck;
+    const O = plan.outline, xs = O.map(p => p[0]), ys = O.map(p => p[1]), T = (plan.wall_t || 0.11) + 0.35, near = (x, y) => x > Math.min(...xs) - T && x < Math.max(...xs) + T && y > Math.min(...ys) - T && y < Math.max(...ys) + T;
+    for (const d of plan.outdoor || []) { const [x0, y0, x1, y1] = d.rect, z = d.roof ?? 2.7; if (!z) continue; const put = (a, b, c, e, f, g, m) => { const me = new THREE.Mesh(new THREE.BoxGeometry(b - a, g - f, e - c), m); me.position.set((a + b) / 2, (f + g) / 2, -(c + e) / 2); me.castShadow = me.receiveShadow = true; return me; };
+      const top = put(x0, x1, y0, y1, z, z + 0.14, roof); room.ceiling.add(top); // lifts off with the ceiling in the view from above
+      for (const x of [x0, x1]) for (const y of [y0, y1]) if (!near(x, y)) { const a = x + (x === x0 ? 0.08 : -0.08), b = y + (y === y0 ? 0.08 : -0.08); room.root.add(put(a - 0.06, a + 0.06, b - 0.06, b + 0.06, 0, z, post)); } }
+    const inRoom = (x, y) => { let c = false; for (let i = 0, j = O.length - 1; i < O.length; j = i++) { const [a, b] = O[i], [e, f] = O[j]; if ((b > y) !== (f > y) && x < a + (y - b) * (e - a) / (f - b)) c = !c; } return c; }, shaded = new Map();
+    for (const m of room.walls.children) { const g = m.geometry, p = g.attributes.position, n = g.attributes.normal; if (m.material.transparent || !n) continue; const c = new Float32Array(p.count * 3).fill(1);
+      for (let i = 0; i < p.count; i += 3) { const [nx, ny, nz] = [n.getX(i), n.getY(i), n.getZ(i)]; if (Math.abs(ny) > 0.5) continue; const x = (p.getX(i) + p.getX(i + 1) + p.getX(i + 2)) / 3 + nx * 0.06, z = (p.getZ(i) + p.getZ(i + 1) + p.getZ(i + 2)) / 3 + nz * 0.06; if (!inRoom(x, -z)) for (let k = 0; k < 3; k++) c.set([0.34, 0.42, 0.48], (i + k) * 3); }
+      g.setAttribute('color', new THREE.BufferAttribute(c, 3)); if (!shaded.has(m.material)) { const s = m.material.clone(); s.vertexColors = true; shaded.set(m.material, s); } m.material = shaded.get(m.material); }
+  }
   function setDoc(doc) {
     if (doc.floor !== floorKind) buildLive(doc.floor);
     const key = JSON.stringify(doc.items);
-    if (key !== itemsKey) { free(furn); room.setItems(doc.items, null); itemsKey = key; items = doc.items;
+    if (key !== itemsKey) { free(furn); room.setItems(doc.items, null); pieces.sweep(doc.items); itemsKey = key; items = doc.items;
       for (const l of lamps) scene.remove(l); lamps = items.filter(i => i.t === 'floor_lamp').map(i => { const l = new THREE.PointLight('#ffd9a0', 0, 7, 1.6); l.position.set(i.x, (i.h || 1.6) - 0.15, -i.y); scene.add(l); return l; }); }
     // Sun over Sydney on today's date. North is the plan's assumed north.
     const C = globalThis.ShowhausCore, day = new Date().toLocaleDateString('en-CA', { timeZone: 'Australia/Sydney' });
     const p = C.solarPosition(SYD[0], SYD[1], day, doc.light.hour * 60), el = Math.max(p.elevation, 0) * Math.PI / 180, az = p.azimuth * Math.PI / 180, up = Math.max(0, Math.min(1, (p.elevation + 4) / 24));
     const [cx, cy] = room.center, D = 16;
     sun.position.set(cx + Math.sin(az) * Math.cos(el) * D, Math.max(0.6, Math.sin(el) * D), -(cy + Math.cos(az) * Math.cos(el) * D));
-    sun.intensity = 2.1 * up; sun.color.set('#ffd2a1').lerp(new THREE.Color('#fff4e4'), up);
-    hemi.intensity = 0.28 + 1.75 * up; scene.background.copy(NIGHT).lerp(SKY, up);
+    sunned = 2.6 * up; sun.intensity = sunned * (0.78 + 0.22 * lid.v); sun.color.set('#ffd2a1').lerp(new THREE.Color('#fff4e4'), up);
+    hemi.intensity = 0.2 + 1.3 * up * level[0]; scene.background.copy(NIGHT).lerp(SKY, up);
+    bounced = 1.3 * up * level[1]; bounce.intensity = bounced * open(); sunUp = up; tint(); pieces.lamps(doc.light.lamps);
     for (const l of lamps) l.intensity = doc.light.lamps ? 9 : 0;
     dirty = true; return { elevation: p.elevation, azimuth: p.azimuth, lamps: lamps.length };
   }
@@ -80,7 +106,7 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
   const poseOf = cam => { if (cam.kind === 'walk') { const c = cam.walk; return { p: new THREE.Vector3(c.x, EYE, -c.y), yaw: c.yaw, pitch: c.pitch, fov: portraitFov(c.fov) }; }
     const c = cam.above, up = Math.sin(-c.pitch) * c.dist, back = Math.cos(c.pitch) * c.dist, k = W < H ? Math.min(2, H / W * 0.95) : 1;
     return { p: new THREE.Vector3(c.x + Math.sin(c.yaw) * back * k, up * k, -(c.y - Math.cos(c.yaw) * back * k)), yaw: c.yaw, pitch: c.pitch, fov: 50 }; };
-  const portraitFov = f => W < H ? Math.min(88, f * 1.28) : f; // a phone held upright sees the same width of room
+  const portraitFov = f => uprightFov(f, W, H);
   const put = v => { camera.position.copy(v.p); camera.rotation.set(v.pitch, v.yaw, 0); if (camera.fov !== v.fov) { camera.fov = v.fov; camera.updateProjectionMatrix(); } cur = { p: v.p.clone(), yaw: v.yaw, pitch: v.pitch, fov: v.fov }; dirty = true; };
   function setCamera(cam, ms = 0) {
     const to = poseOf(cam); if (!cur || !ms) { glide = null; put(to); return; }
@@ -129,8 +155,8 @@ export async function createHomeWorld({ canvas, plan, base, onProgress = () => {
   let mode = 'live', above = false; const frames = []; let onDraw = null, onSwap = null, active = true;
   // The ceiling fades in 200 ms. A change of lighting model dissolves over 200 ms: the last picture is held on top and fades, so nothing jumps.
   const lid = { v: 1, to: 1, t: 0 }; let drawn = null;
-  function show(kind, isAbove, quick) { mode = kind; above = isAbove; const b = kind === 'baked' && bakedReady; if (drawn != null && drawn !== b && !quick) onSwap?.(); drawn = b; const to = isAbove ? 0 : 1; if (to !== lid.to) { lid.to = to; lid.t = performance.now(); } baked.visible = seam.visible = b; lids.visible = b; if (quick) lid.v = lid.to; setLid(); if (room) { room.root.visible = !b; } if (b) scene.background.copy(SKY); dirty = true; return b ? 'baked' : 'live'; }
-  function setLid() { for (const m of [...lids.children, ...(room ? [room.ceiling] : [])]) m.traverse(o => { if (!o.material) return; for (const q of [o.material].flat()) { if (q.transparent !== lid.v < 1) { q.transparent = lid.v < 1; q.needsUpdate = true; } q.opacity = lid.v; q.depthWrite = lid.v === 1; } o.visible = lid.v > 0; }); dirty = true; }
+  function show(kind, isAbove, quick) { mode = kind; above = isAbove; const b = kind === 'baked' && bakedReady; if (drawn != null && drawn !== b && !quick) onSwap?.(); drawn = b; tint(); const to = isAbove ? 0 : 1; if (to !== lid.to) { lid.to = to; lid.t = performance.now(); } baked.visible = seam.visible = b; lids.visible = b; if (quick) lid.v = lid.to; setLid(); if (room) { room.root.visible = !b; } if (b) scene.background.copy(SKY); dirty = true; return b ? 'baked' : 'live'; }
+  function setLid() { for (const m of [...lids.children, ...(room ? [room.ceiling] : [])]) m.traverse(o => { if (!o.material) return; for (const q of [o.material].flat()) { if (q.transparent !== lid.v < 1) { q.transparent = lid.v < 1; q.needsUpdate = true; } q.opacity = lid.v; q.depthWrite = lid.v === 1; } o.visible = lid.v > 0; }); bounce.intensity = bounced * open(); if (sun) sun.intensity = sunned * (0.78 + 0.22 * lid.v); dirty = true; }
   function resize(w, h) { W = w; H = h; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); dirty = true; }
   function tick(now) {
     if (disposed || !active) return; 

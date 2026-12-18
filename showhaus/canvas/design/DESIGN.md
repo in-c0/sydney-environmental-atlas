@@ -4,7 +4,8 @@ Chosen 2026-12-17 from a ChatGPT temporary-chat concept pass (three directions, 
 (restraint), Survey (provenance) and Aperture (Explore to Cinema keeps the exact camera pose).
 
 **Approval status.** Owner-approved: the Spatial Canvas contract in issue #116 (rails, gizmo, top-right actions, glass, modes).
-PROPOSED, not owner-approved: every value below. Agents chose them under "minimise owner involvement".
+Owner-approved 2026-12-18: the values below, as merged in 68a9a98. Asked to approve the proposed values as they are, the owner answered "2. Ok".
+Not covered: later changes to these values, a new home scene, film rendering, later releases, and the still pictures in ../ACCEPTANCE-PHOTO.md.
 
 **Thesis.** The controls are fittings inside the home. The home is bright and detailed; the controls are one quiet smoked glass.
 

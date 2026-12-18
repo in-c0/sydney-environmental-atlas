@@ -1,0 +1,65 @@
+{
+ "how": "Made on a computer of ours with the open image model FLUX.2 klein, from the stored 3D picture at this exact camera, then checked against it.",
+ "pictures": [
+  {
+   "view": "Living",
+   "src": "buildtec-erina/0-tall.jpg",
+   "aspect": 0.56275,
+   "fov": 82.114
+  },
+  {
+   "view": "Living",
+   "src": "buildtec-erina/0-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
+   "view": "Dining",
+   "src": "buildtec-erina/1-tall.jpg",
+   "aspect": 0.56275,
+   "fov": 82.114
+  },
+  {
+   "view": "Dining",
+   "src": "buildtec-erina/1-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
+   "view": "Kitchen",
+   "src": "buildtec-erina/2-tall.jpg",
+   "aspect": 0.56275,
+   "fov": 82.114
+  },
+  {
+   "view": "Kitchen",
+   "src": "buildtec-erina/2-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
+   "view": "Alfresco",
+   "src": "buildtec-erina/3-tall.jpg",
+   "aspect": 0.56275,
+   "fov": 82.114
+  },
+  {
+   "view": "Alfresco",
+   "src": "buildtec-erina/3-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  },
+  {
+   "view": "From the hall",
+   "src": "buildtec-erina/4-tall.jpg",
+   "aspect": 0.56275,
+   "fov": 82.114
+  },
+  {
+   "view": "From the hall",
+   "src": "buildtec-erina/4-wide.jpg",
+   "aspect": 1.77698,
+   "fov": 64.193
+  }
+ ]
+}

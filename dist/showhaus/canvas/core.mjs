@@ -45,8 +45,15 @@ const COLOR = /^#[0-9a-f]{6}$/i, ITEM_ID = /^[pu]\d{1,4}$/;
 export const FLOORS = ['oak', 'tile', 'concrete', 'carpet'];
 export const MOVES = { hold: 'Hold', push: 'Push in', pan: 'Pan right' };
 
-export const planItems = plan => (plan.items || []).map(fromPlanItem).filter(Boolean);
+// A plan may leave out a size. The stored picture then uses the sizes of walk-pipeline/walkgen.py, so the app states those and no others.
+const DRAWN = { sofa: i => ({ w: i.len ?? 2.4, d: i.depth ?? 0.98, h: 0.84 }), armchair: () => ({ w: 0.95, d: 0.92, h: 0.84 }), coffee_table: i => ({ w: i.size ?? 0.9, d: i.size ?? 0.9, h: 0.35 }), dining: () => ({ h: 0.765 }), outdoor_table: () => ({ h: 0.765 }),
+  tv_unit: i => ({ w: i.len ?? 2.2 }), rug: i => ({ w: i.len ?? 2.6, d: i.depth ?? 3, h: 0.018 }), bed: () => ({ h: 1.1 }), bedside: () => ({ h: 0.5 }), floor_lamp: () => ({ w: 0.4, d: 0.4, h: 1.68 }), tall: i => ({ h: i.h ?? 2.3 }), kitchen_run: i => ({ w: (i.len ?? 3) + 0.04, h: 0.92 }),
+  island: i => ({ w: (i.len ?? 2.6) + 0.1, d: (i.depth ?? 0.94) + 0.1 + (i.stools ? 0.54 : 0), h: 0.92 }) };
+export const planItems = plan => (plan.items || []).map((p, n) => { const i = fromPlanItem(p, n); return i && { ...i, ...DRAWN[p.type]?.(p) }; }).filter(Boolean);
 export function yawTo(pos, look) { return Math.atan2(-(look[0] - pos[0]), look[1] - pos[1]); }
+const WIDE = 16 / 9, WIDEST = 2.4; // window shapes: past the first the room keeps its width and loses a little floor and ceiling, as a film crop does; past the second it widens again
+export const uprightFov = (f, w, h) => w < h ? Math.min(88, f * 1.28) // a phone held upright sees the same width of room
+  : w <= h * WIDE ? f : Math.atan(Math.tan(f * Math.PI / 360) * Math.max(WIDE * h / w, WIDE / WIDEST)) * 360 / Math.PI;
 export function homeCamera(view) { return { x: view.pos[0], y: view.pos[1], yaw: yawTo(view.pos, view.look), pitch: view.pitch || 0, fov: 64 }; }
 export const openingView = plan => plan.views.find(v => /^living|^family from/i.test(v.name)) || plan.views[0]; // the view that shows most of the home
 export function aboveCamera(plan) {
@@ -56,7 +63,7 @@ export function aboveCamera(plan) {
 
 export function createProject(slug, plan) {
   return {
-    schema: SCHEMA, projectId: `sh-${slug}`, sceneId: slug, version: 0, plan,
+    schema: SCHEMA, sizes: SIZES, projectId: `sh-${slug}`, sceneId: slug, version: 0, plan,
     mode: 'explore', tools: Object.fromEntries(MODE_IDS.map(m => [m, MODES[m].tool])), panels: Object.fromEntries(MODE_IDS.map(m => [m, null])),
     selected: null, cam: { kind: 'walk', walk: homeCamera(openingView(plan)), above: aboveCamera(plan) },
     map: { center: [151.196, -33.888], zoom: 13.4, pitch: 54, bearing: -17 },
@@ -66,12 +73,21 @@ export function createProject(slug, plan) {
   };
 }
 
+const SIZES = 2; // written into every project since the drawn sizes are the stated ones
+// Projects without that mark hold the catalogue's sizes for the plan's own pieces, not the drawn ones. Nobody chose those numbers, so they become today's.
+function resize(i, plan) {
+  const now = [num(i.w, 0.1, 6), num(i.d, 0.1, 6), num(i.h, 0.01, 3)]; if (i.own === true) return now;
+  const n = /^p(\d+)$/.exec(i.id)?.[1], src = n != null && plan.items?.[n], old = src && src.type === i.t && fromPlanItem(src, +n);
+  if (old && same(now, [num(old.w, 0.1, 6), num(old.d, 0.1, 6), num(old.h, 0.01, 3)])) { const p = { ...old, ...DRAWN[src.type]?.(src) }; return [num(p.w, 0.1, 6), num(p.d, 0.1, 6), num(p.h, 0.01, 3)]; }
+  return i.t === 'bed' && now[2] === CATALOGUE.bed.h ? [now[0], now[1], 1.1] : now;
+}
+
 // ---- untrusted input (share links, stored files) -> a valid project, or null
-export function cleanItem(i, plan) {
+export function cleanItem(i, plan, old) {
   if (!i || typeof i !== 'object' || !Object.hasOwn(CATALOGUE, i.t) || !ITEM_ID.test(i.id)) return null;
   const fixed = !!CATALOGUE[i.t].fixed;
   if (fixed) { const own = planItems(plan).find(p => p.id === i.id && p.t === i.t); return own || null; } // built-ins come from the plan, never from a link
-  const x = num(i.x, -50, 80), y = num(i.y, -50, 80), w = num(i.w, 0.1, 6), d = num(i.d, 0.1, 6), h = num(i.h, 0.01, 3);
+  const x = num(i.x, -50, 80), y = num(i.y, -50, 80), [w, d, h] = old ? resize(i, plan) : [num(i.w, 0.1, 6), num(i.d, 0.1, 6), num(i.h, 0.01, 3)];
   if ([x, y, w, d, h].includes(null)) return null;
   const out = { id: i.id, t: i.t, x, y, r: [0, 90, 180, 270].includes(i.r) ? i.r : 0, w, d, h, label: text(i.label, 30) || CATALOGUE[i.t].label, fixed: false };
   if (COLOR.test(i.color || '')) out.color = i.color.toLowerCase();
@@ -88,7 +104,7 @@ const ll = p => Array.isArray(p) && p.length === 2 && num(p[0], 140, 160, 6) != 
 export function cleanProject(raw, plan) {
   if (!raw || typeof raw !== 'object' || raw.schema !== SCHEMA || raw.sceneId !== plan.slug) return null;
   const base = createProject(plan.slug, plan), d = raw.doc || {}, seen = new Set(), arr = v => Array.isArray(v) ? v : [];
-  const items = arr(d.items).slice(0, MAX_ITEMS).map(i => cleanItem(i, plan)).filter(i => i && !seen.has(i.id) && seen.add(i.id));
+  const items = arr(d.items).slice(0, MAX_ITEMS).map(i => cleanItem(i, plan, raw.sizes !== SIZES)).filter(i => i && !seen.has(i.id) && seen.add(i.id));
   for (const p of planItems(plan)) if (p.fixed && !seen.has(p.id)) items.push(p);
   const shots = arr(d.shots).slice(0, 24).map((s, k) => { const pose = cleanWalk(s?.pose, null); return pose && { id: 's' + k, name: text(s.name, 30) || `Shot ${k + 1}`, pose, move: Object.hasOwn(MOVES, s.move) ? s.move : 'hold', secs: num(s.secs, 1, 12, 1) ?? 4 }; }).filter(Boolean);
   const measures = arr(d.measures).slice(0, 20).map((m, k) => { const a = pt3(m?.a), b = pt3(m?.b); return a && b && !a.includes(null) && !b.includes(null) ? { id: 'm' + k, a, b, est: m.est !== false } : null; }).filter(Boolean);

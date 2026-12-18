@@ -26,10 +26,9 @@ did not build it (`design/reviews/`). Agents reviewed for agents: this is not th
 ## Not verified
 - Safari, Firefox, iOS, Android, a physical phone, a real screen reader.
 - The USH canonical verifier: it expects fixed pixel rectangles and an id on every element, which does not fit a responsive 3D app. Not run.
-- The design values in `design/DESIGN.md` are PROPOSED. The owner approved the contract in issue #116, not these numbers.
+- WebKit was checked in a small macOS web view on 2026-12-18 (second pass below), not in the Safari app or on an iPhone.
 
 ## Limits a person will notice
-- Open minor: with the mode menu open on a tablet, turning it to landscape leaves the menu up. One tap or Escape clears it.
 - Moving furniture switches the room to simpler live light, because the stored light is only true for the original layout (`evidence/B-drag.jpg`).
 - The home is a low-detail reconstruction. The visual reviewer says it blocks a premium film.
 - 320x568: an open sheet shows little content. With 200 percent browser text, a few controls touch on phone-sized windows.
@@ -52,3 +51,26 @@ No mode is ready for a premium film. All five can be shown as a working internal
 
 ## Pictures
 `evidence/`: real captures of the running app at 2x, and frame strips of the main movements.
+
+# Second pass, 2026-12-18 (`ACCEPTANCE-B1.md`, `ACCEPTANCE-PHOTO.md`; USH 6d19eb9305d9)
+
+Evidence grade: MEASURED_UNREPRODUCED. All checks ran on one Mac. The maker ran the scripts; a separate reviewer tried to break the build.
+
+| Criterion | Result |
+|---|---|
+| B1-1 stated size = drawn size | PASS for every kind of piece in both homes. Table and plant sizes are the table and the pot alone, and the panel says so |
+| B1-2 live noon at most half as far from the stored picture as before | Erina PASS in 5 of 5 views. **Avalon FAIL in 5 of 6** (0.51 to 0.65, needs 0.50). The stored picture has a low sun; live light uses the real sun of the day, nearly overhead in December. Not faked to pass |
+| B1-3 other pages that use the same room builder unchanged | PASS: 96 rooms and pieces built by both versions are identical |
+| B1-4 drag p95 at most 33 ms | PASS on 2 of 2 runs on a calm machine (33.4 ms, two screen frames). 50 ms and 33.5 ms were seen under heavy load |
+| B1-5 the shell's own browser gate | **80 of 80 at 7d39247**, the final state with all 22 pictures, idle graphics processor, one clean run: frame rate 60 fps mean, p95 16.7 ms. Same run: still-picture checks 60 of 60, B1 checks 29 of 29 |
+| B1-6 mode menu on turning | PASS |
+| B1-7 WebKit: load, modes, drag, undo, save, reload | PASS in a macOS web view |
+| B1-8 no blocker or major left | PASS at 3affbf2. Round 1: 2 majors, 8 minors. Round 2: 1 new major made by a fix. Round 3, same independent reviewer: all fixed, no blocker or major. Open and older than this work: if the system cancels a touch on the time slider, the hour changes without an undo step |
+| P-1, P-2, P-5 to P-8 the still-picture switch | PASS, 60 of 60 at be8268d on the graphics processor; 60 of 60 again with all upright pictures in, software drawn. B1 checks 29 of 29 |
+| P-3, P-4 the pictures themselves, on the stricter P-4 of 2026-12-18 | **11 of 11 room views have a picture that passed** an independent check against the model (rounds 7 to 16; the last after white balance, lit lamps and mended door corners), for windows from square to 2.4:1 (maximised browsers included since 144cc10, unit test and software-drawn check at four sizes). Wider windows and phones held upright show the 3D home; a phone held sideways gets the picture. In windows wider than 16:9 the Field of view control, shots and links keep their own number while a smaller upright angle is drawn, so the same shot shows less floor and ceiling there: the first tall set invented objects and was rejected. Known and accepted as minor: a few added wall outlets and switches, a post lighter than in the model, short pale stretches of ceiling line |
+| P-3, P-4 upright pictures for phones | **11 of 11 in the app**. Round 17: 3 passed, 8 refused for missing or exchanged things; the named parts were redrawn three times each and round 19 passed one variant of every view. Advice left: a pink smear in an Erina living room window, a pale far cushion in Avalon dining, an added socket in Avalon from the hall, a busy television reflection in Avalon family from the hall |
+| P-9 visual review of the change | **PASS (visual quality only)** for both homes in round 5 (`design/reviews/chatgpt-still-5.md`), after PIVOT in rounds 3 and 4. Open, by the reviewer's own scale major: too bright white kitchens (E2, A0), a burnt out sunlit rug (A2), blocky outdoor furniture (E3). No blocker . A highlight roll-off on these three views was tried and rejected by the maker: whites turned grey, a halo appeared round the television and the sun stripes on the rug faded |
+
+Found on the way: in the version now public, the aiming cross for measuring by keyboard is hidden behind the room. Fixed here, with a check.
+
+Pictures: `evidence/B1-live-before.jpg`, `B1-live-after.jpg`, `B1-above-after.jpg`, `B1-phone-after.jpg`, `photo-avalon-hall.jpg` (3D above, picture below).
